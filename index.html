@@ -64,7 +64,7 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .lift{position:absolute;left:calc(12px + env(safe-area-inset-left));top:23%;bottom:29%;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;background:rgba(16,36,40,.55);border-radius:14px;padding:6px}
 .liftBtn{width:clamp(44px,8vw,54px);height:clamp(30px,5.5vw,40px);flex:none;border-radius:12px;border:2px solid rgba(255,255,255,.6);background:rgba(16,36,40,.78);color:#fff;font-size:18px;cursor:pointer;touch-action:none}
 .liftBtn.on{background:#2f8fd8}
-.tape{position:relative;width:64px;flex:1 1 auto;min-height:60px;margin:6px 0;border-radius:8px;background:rgba(8,20,24,.55)}
+.tape{position:relative;width:64px;flex:1 1 auto;min-height:60px;margin:6px 0;border-radius:8px;background:rgba(8,20,24,.55);touch-action:none;cursor:ns-resize;outline:2px solid rgba(255,178,56,.45);outline-offset:1px}
 .tape .bar{position:absolute;left:6px;width:8px;bottom:0;height:0;border-radius:4px;background:linear-gradient(#7fdcff,#2f8fd8)}
 .tape .tick{position:absolute;left:18px;height:2px;margin-bottom:-1px;background:rgba(255,255,255,.55)}
 .tape .tick.major{background:#fff}
@@ -72,11 +72,13 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .tape.compact .tick:not(.major),.tape.compact .num.half{display:none}
 .tape .set{position:absolute;left:2px;right:2px;height:0;border-top:2px dashed #ffb238;margin-bottom:-1px}
 .tape .now{position:absolute;left:-2px;width:0;height:0;margin-bottom:-7px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:12px solid #7fdcff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-.altTitle{flex:none;font:700 12px var(--body);color:#cfe3da}
+.altTitle{flex:none;font:700 12px var(--body);color:#cfe3da;text-align:center;line-height:1.25}
+.altTitle small{display:block;font-weight:500;font-size:10px;color:#a7c4b6}
 .altText{flex:none;display:flex;flex-direction:column;gap:1px;font:700 12px var(--body);color:#fff;background:rgba(16,36,40,.82);border-radius:8px;padding:3px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .altText b{color:#7fdcff}.altText em{font-style:normal;color:#ffb238}
 .gauges{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(54px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(16,36,40,.72);border-radius:14px;padding:6px 8px 8px;pointer-events:auto}
-.speedo{width:clamp(78px,13vw,116px);height:auto;display:block}
+.speedo{width:clamp(70px,12vw,108px);height:auto;display:block}
+.gLabel{font:700 11px var(--body);color:#cfe3da;margin-top:-4px}
 .throttle{position:absolute;left:57%;top:9%;bottom:60%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 10px;background:rgba(16,36,40,.55);border-radius:14px;touch-action:none;cursor:ns-resize}
 .throttle span{font:700 13px var(--body);color:#fff;line-height:1}
 .throttle .tt{font-size:11px;color:#cfe3da;font-weight:500}
@@ -139,9 +141,9 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
     <div class="edge" id="edge"><svg viewBox="0 0 40 40"><path d="M20 3 L36 34 L20 26 L4 34 Z" fill="#ffd34d" stroke="#5a3a00" stroke-width="2"/></svg></div>
     <div class="joy" id="joy" aria-label="移動搖桿"><div class="knob" id="knob"></div></div>
     <div class="lift" id="lift" aria-label="高度升降機">
-      <span class="altTitle">高度</span>
+      <span class="altTitle">高度<small>上下滑</small></span>
       <button class="liftBtn" id="up" type="button" aria-label="上升">▲</button>
-      <div class="tape" id="tape" aria-hidden="true"><i class="bar" id="altBar"></i><i class="set" id="altSet"></i><i class="now" id="altNow"></i></div>
+      <div class="tape" id="tape" role="slider" aria-label="高度：上下滑調整" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" tabindex="0"><i class="bar" id="altBar"></i><i class="set" id="altSet"></i><i class="now" id="altNow"></i></div>
       <button class="liftBtn" id="down" type="button" aria-label="下降">▼</button>
       <span class="altText" id="altText" aria-live="off"><span>現在 <b id="altNowTxt">0</b> m</span><span>設定 <em id="altSetTxt">9</em> m</span></span>
     </div>
@@ -166,6 +168,18 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
         <text id="speedNum" x="60" y="92" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">0</text>
         <text x="60" y="106" text-anchor="middle" font-size="10" fill="#a7c4b6">km/h</text>
       </svg>
+      <span class="gLabel">速度</span>
+      <svg class="speedo" viewBox="0 0 120 120" aria-label="高度表">
+        <g id="altTicks"></g>
+        <path d="M 22.6 97.4 A 53 53 0 1 1 97.4 97.4" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="7" stroke-linecap="round"/>
+        <path id="altArc" d="M 22.6 97.4 A 53 53 0 1 1 97.4 97.4" fill="none" stroke="#7fdcff" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+        <circle id="altSetDot" cx="60" cy="7" r="5" fill="#ffb238" stroke="#2a1a00" stroke-width="1.5"/>
+        <line id="altNeedle" x1="60" y1="60" x2="60" y2="18" stroke="#7fdcff" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="6" fill="#f4f0e4"/>
+        <text id="altNum" x="60" y="92" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">0</text>
+        <text x="60" y="106" text-anchor="middle" font-size="10" fill="#a7c4b6">公尺</text>
+      </svg>
+      <span class="gLabel">高度</span>
     </div>
     <div class="overlay" id="start">
       <h2>小巡救援任務</h2>
@@ -665,6 +679,15 @@ let liftDir = 0;
   let h = '';
   for (let v = 0; v <= 30; v++) { const pc = (v / 30 * 100).toFixed(2), major = v % 5 === 0; h += `<i class="tick${major ? ' major' : ''}" style="bottom:${pc}%;width:${major ? 14 : 7}px"></i>`; if (major) h += `<span class="num${v % 10 ? ' half' : ''}" style="bottom:${pc}%">${v}</span>`; }
   $('tape').insertAdjacentHTML('afterbegin', h);
+  let g = '';
+  for (let v = 0; v <= 30; v += 5) { const a = (-135 + v * 9) * Math.PI / 180, r1 = v % 10 ? 44 : 40; g += `<line x1="${(60 + Math.sin(a) * r1).toFixed(1)}" y1="${(60 - Math.cos(a) * r1).toFixed(1)}" x2="${(60 + Math.sin(a) * 47).toFixed(1)}" y2="${(60 - Math.cos(a) * 47).toFixed(1)}" stroke="#cfe3da" stroke-width="${v % 10 ? 1.5 : 2.5}"/>`; if (v % 10 === 0) g += `<text x="${(60 + Math.sin(a) * 31).toFixed(1)}" y="${(64 - Math.cos(a) * 31).toFixed(1)}" text-anchor="middle" font-size="9" fill="#a7c4b6">${v}</text>`; }
+  $('altTicks').innerHTML = g;
+  const tape = $('tape'); let tapeId = null;
+  const tapeSet = e => { const r = tape.getBoundingClientRect(); if (ST.flying) ST.altT = clamp((r.bottom - e.clientY) / r.height * ALT_MAX, ALT_MIN, ALT_MAX); };
+  tape.addEventListener('pointerdown', e => { tapeId = e.pointerId; tape.setPointerCapture(e.pointerId); tapeSet(e); e.preventDefault(); });
+  tape.addEventListener('pointermove', e => { if (e.pointerId === tapeId) tapeSet(e); });
+  tape.addEventListener('pointerup', () => { tapeId = null; }); tape.addEventListener('pointercancel', () => { tapeId = null; });
+  tape.addEventListener('keydown', e => { if (!ST.flying) return; if (e.key === 'ArrowUp') { ST.altT = clamp(ST.altT + 1, ALT_MIN, ALT_MAX); e.preventDefault(); e.stopPropagation(); } if (e.key === 'ArrowDown') { ST.altT = clamp(ST.altT - 1, ALT_MIN, ALT_MAX); e.preventDefault(); e.stopPropagation(); } });
 }
 { // speedometer ticks 0..100 km/h along a 270° arc
   let g = '';
@@ -1011,6 +1034,8 @@ function step(dt) {
   if (setR !== ST.setShown) { ST.setShown = setR; $('altSetTxt').textContent = setR; }
   $('altBar').style.height = (u * 100).toFixed(1) + '%'; $('altNow').style.bottom = (u * 100).toFixed(1) + '%';
   $('altSet').style.bottom = (clamp(ST.altT / ALT_MAX, 0, 1) * 100).toFixed(1) + '%'; $('altSet').style.display = ST.flying ? 'block' : 'none';
+  if (altR !== ST.dialShown) { ST.dialShown = altR; const v = clamp(alt, 0, ALT_MAX); $('altNum').textContent = altR; $('altNeedle').setAttribute('transform', `rotate(${-135 + v * 9} 60 60)`); $('altArc').setAttribute('stroke-dasharray', `${(v / ALT_MAX * 100).toFixed(1)} 100`); $('tape').setAttribute('aria-valuenow', altR); }
+  const sa = ST.flying ? clamp(ST.altT, 0, ALT_MAX) : 0; $('altSetDot').setAttribute('transform', `rotate(${-135 + sa * 9} 60 60) translate(0 0)`); $('altSetDot').style.display = ST.flying ? '' : 'none';
   $('fly').disabled = !!ST.ev.docked;
 
   // finish
