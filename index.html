@@ -61,14 +61,20 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .act.fly{background:#2fa35a}
 .act.fly.land{background:#7a5bd1}
 .act:disabled{opacity:.45}
-.lift{position:absolute;left:calc(12px + env(safe-area-inset-left));top:29%;bottom:36%;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;background:rgba(16,36,40,.55);border-radius:14px;padding:6px}
-.liftBtn{width:clamp(44px,8vw,54px);height:clamp(40px,7vw,48px);border-radius:12px;border:2px solid rgba(255,255,255,.6);background:rgba(16,36,40,.78);color:#fff;font-size:18px;cursor:pointer;touch-action:none}
+.lift{position:absolute;left:calc(12px + env(safe-area-inset-left));top:23%;bottom:29%;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;background:rgba(16,36,40,.55);border-radius:14px;padding:6px}
+.liftBtn{width:clamp(44px,8vw,54px);height:clamp(30px,5.5vw,40px);flex:none;border-radius:12px;border:2px solid rgba(255,255,255,.6);background:rgba(16,36,40,.78);color:#fff;font-size:18px;cursor:pointer;touch-action:none}
 .liftBtn.on{background:#2f8fd8}
-.track{position:relative;width:16px;flex:1 1 auto;min-height:40px;border-radius:8px;background:rgba(255,255,255,.18);overflow:visible;touch-action:none;cursor:ns-resize}
-.track i{position:absolute;left:0;right:0;bottom:0;height:30%;border-radius:8px;background:linear-gradient(#7fdcff,#2f8fd8)}
-.track b{position:absolute;left:50%;bottom:30%;width:30px;height:12px;margin:0 0 -6px -15px;border-radius:6px;background:#ffb238;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.altTitle{font:700 12px var(--body);color:#cfe3da}
-.altText{font:700 13px var(--body);color:#fff;background:rgba(16,36,40,.82);border-radius:8px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tape{position:relative;width:64px;flex:1 1 auto;min-height:60px;margin:6px 0;border-radius:8px;background:rgba(8,20,24,.55)}
+.tape .bar{position:absolute;left:6px;width:8px;bottom:0;height:0;border-radius:4px;background:linear-gradient(#7fdcff,#2f8fd8)}
+.tape .tick{position:absolute;left:18px;height:2px;margin-bottom:-1px;background:rgba(255,255,255,.55)}
+.tape .tick.major{background:#fff}
+.tape .num{position:absolute;left:36px;margin-bottom:-7px;font:700 11px/14px var(--body);color:#e6efe9;font-variant-numeric:tabular-nums}
+.tape.compact .tick:not(.major),.tape.compact .num.half{display:none}
+.tape .set{position:absolute;left:2px;right:2px;height:0;border-top:2px dashed #ffb238;margin-bottom:-1px}
+.tape .now{position:absolute;left:-2px;width:0;height:0;margin-bottom:-7px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:12px solid #7fdcff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.altTitle{flex:none;font:700 12px var(--body);color:#cfe3da}
+.altText{flex:none;display:flex;flex-direction:column;gap:1px;font:700 12px var(--body);color:#fff;background:rgba(16,36,40,.82);border-radius:8px;padding:3px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.altText b{color:#7fdcff}.altText em{font-style:normal;color:#ffb238}
 .gauges{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(54px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(16,36,40,.72);border-radius:14px;padding:6px 8px 8px;pointer-events:auto}
 .speedo{width:clamp(78px,13vw,116px);height:auto;display:block}
 .throttle{position:absolute;left:57%;top:9%;bottom:60%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 10px;background:rgba(16,36,40,.55);border-radius:14px;touch-action:none;cursor:ns-resize}
@@ -135,9 +141,9 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
     <div class="lift" id="lift" aria-label="高度升降機">
       <span class="altTitle">高度</span>
       <button class="liftBtn" id="up" type="button" aria-label="上升">▲</button>
-      <div class="track" id="track"><i id="altFill"></i><b id="altKnob"></b></div>
+      <div class="tape" id="tape" aria-hidden="true"><i class="bar" id="altBar"></i><i class="set" id="altSet"></i><i class="now" id="altNow"></i></div>
       <button class="liftBtn" id="down" type="button" aria-label="下降">▼</button>
-      <span class="altText" id="altText">0 m</span>
+      <span class="altText" id="altText" aria-live="off"><span>現在 <b id="altNowTxt">0</b> m</span><span>設定 <em id="altSetTxt">9</em> m</span></span>
     </div>
     <div class="throttle" id="throttle" role="slider" aria-label="快慢：往上滑變快，往下滑變慢" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45" tabindex="0">
       <span>快</span>
@@ -655,11 +661,11 @@ let liftDir = 0;
   const end = () => { if (liftDir === d) liftDir = 0; b.classList.remove('on'); };
   b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
 });
-const track = $('track'); let trackId = null;
-function trackSet(e) { const r = track.getBoundingClientRect(); const u = clamp((r.bottom - e.clientY) / r.height, 0, 1); if (ST.flying) ST.altT = ALT_MIN + u * (ALT_MAX - ALT_MIN); }
-track.addEventListener('pointerdown', e => { trackId = e.pointerId; track.setPointerCapture(e.pointerId); trackSet(e); e.preventDefault(); });
-track.addEventListener('pointermove', e => { if (e.pointerId === trackId) trackSet(e); });
-track.addEventListener('pointerup', () => { trackId = null; }); track.addEventListener('pointercancel', () => { trackId = null; });
+{ // altimeter tape: a tick every 1 m, numbers every 5 m (0–30 m)
+  let h = '';
+  for (let v = 0; v <= 30; v++) { const pc = (v / 30 * 100).toFixed(2), major = v % 5 === 0; h += `<i class="tick${major ? ' major' : ''}" style="bottom:${pc}%;width:${major ? 14 : 7}px"></i>`; if (major) h += `<span class="num${v % 10 ? ' half' : ''}" style="bottom:${pc}%">${v}</span>`; }
+  $('tape').insertAdjacentHTML('afterbegin', h);
+}
 { // speedometer ticks 0..100 km/h along a 270° arc
   let g = '';
   for (let v = 0; v <= 100; v += 10) { const a = (-135 + v * 2.7) * Math.PI / 180, r1 = v % 50 ? 44 : 40, x1 = 60 + Math.sin(a) * r1, y1 = 60 - Math.cos(a) * r1, x2 = 60 + Math.sin(a) * 47, y2 = 60 - Math.cos(a) * 47; g += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#cfe3da" stroke-width="${v % 50 ? 1.5 : 2.5}"/>`; }
@@ -696,6 +702,7 @@ const camOff = V3(0, 24, 30);
 let camT = V3(0, 0, 0);
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
+  $('tape').classList.toggle('compact', $('tape').clientHeight < 130);
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   const portrait = h > w; camOff.set(0, portrait ? 34 : 24, portrait ? 34 : 30);
 }
@@ -999,8 +1006,11 @@ function step(dt) {
   const kmh = Math.round(Math.hypot(ST.vel.x + (ST.flying ? env.wind * 4.5 : 0), ST.vel.z) * 3.6);
   if (kmh !== ST.kmhShown) { ST.kmhShown = kmh; $('speedNum').textContent = kmh; $('needle').setAttribute('transform', `rotate(${-135 + clamp(kmh, 0, 100) * 2.7} 60 60)`); $('speedArc').setAttribute('stroke-dasharray', `${clamp(kmh, 0, 100)} 100`); }
   const altR = Math.round(alt), u = clamp(alt / ALT_MAX, 0, 1), ut = clamp((ST.altT - ALT_MIN) / (ALT_MAX - ALT_MIN), 0, 1);
-  if (altR !== ST.altShown) { ST.altShown = altR; $('altText').textContent = `高度 ${altR} m`; }
-  $('altFill').style.height = (u * 100).toFixed(1) + '%'; $('altKnob').style.bottom = (ST.flying ? ut * 100 : 0).toFixed(1) + '%';
+  if (altR !== ST.altShown) { ST.altShown = altR; $('altNowTxt').textContent = altR; }
+  const setR = ST.flying ? Math.round(ST.altT) : 0;
+  if (setR !== ST.setShown) { ST.setShown = setR; $('altSetTxt').textContent = setR; }
+  $('altBar').style.height = (u * 100).toFixed(1) + '%'; $('altNow').style.bottom = (u * 100).toFixed(1) + '%';
+  $('altSet').style.bottom = (clamp(ST.altT / ALT_MAX, 0, 1) * 100).toFixed(1) + '%'; $('altSet').style.display = ST.flying ? 'block' : 'none';
   $('fly').disabled = !!ST.ev.docked;
 
   // finish
