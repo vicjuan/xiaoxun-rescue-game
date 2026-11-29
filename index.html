@@ -888,20 +888,37 @@ function hookAction() {
 /* ---------- 場景二：50 台無人機大救援 ---------- */
 const M2 = { list: [], slots: [], saved: 0, momSaved: 0, momNext: 25, momJob: null, said: {}, half: false, cRope: null };
 const m2rnd = (() => { let a = 20261129; return () => { a = a + 0x6D2B79F5 | 0; let q = Math.imul(a ^ a >>> 15, 1 | a); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }; })();
-const MINI_COLS = [0xff7a59, 0x5b8def, 0x9b5de5, 0xe63946, 0xf4f1ea, 0x6cc551, 0xff9f1c, 0x3ec1d3];
-const miniBand = new THREE.TorusGeometry(1, 0.06, 6, 28), miniArm = new THREE.BoxGeometry(6.2, 0.22, 0.3), miniBlade = new THREE.BoxGeometry(2.6, 0.05, 0.24);
-const miniDark = std(0x2c3e46, { flatShading: false }), miniWhite = std(0xffffff, { flatShading: false }), miniVisor = std(0x173840, { roughness: 0.2, flatShading: false });
-const miniShell = MINI_COLS.map(c => std(c, { roughness: 0.45, flatShading: false }));
+/* 被救援的無人機：照真實四軸空拍機做（X 型機架、馬達、雙葉螺旋槳、腳架、雲台相機），不是卡通臉 */
+const MINI_VAR = [
+  { body: 0xd9dde0, arm: 0x8a9096, motor: 0x3a3f44, accent: 0x9aa3ab, scale: 1 },
+  { body: 0x2b2f33, arm: 0x2b2f33, motor: 0xff7a1a, accent: 0xff7a1a, scale: 1.15, skid: true },
+  { body: 0xf2f2f0, arm: 0xe6e8ea, motor: 0x2a6fdb, accent: 0x2a6fdb, scale: 0.95 }
+].map(v => Object.assign(v, { bodyM: std(v.body, { roughness: 0.5, flatShading: false }), armM: std(v.arm, { roughness: 0.6, flatShading: false }), motorM: std(v.motor, { roughness: 0.4, flatShading: false }), accM: std(v.accent, { roughness: 0.5, flatShading: false }) }));
+const qBody = new THREE.BoxGeometry(0.9, 0.28, 0.62), qArm = new THREE.BoxGeometry(1.0, 0.07, 0.11), qMotor = new THREE.CylinderGeometry(0.11, 0.11, 0.16, 12), qProp = new THREE.BoxGeometry(1.3, 0.015, 0.1);
+const qLeg = new THREE.CylinderGeometry(0.03, 0.03, 0.46, 6), qSkid = new THREE.CylinderGeometry(0.035, 0.035, 1.3, 6), qCam = new THREE.SphereGeometry(0.12, 12, 8), qLens = new THREE.CylinderGeometry(0.06, 0.06, 0.05, 10), qLed = new THREE.SphereGeometry(0.05, 8, 6);
+const qPropM = std(0x16191c, { roughness: 0.6 }), qBlack = std(0x111315, { roughness: 0.3, flatShading: false }), qGlass = new THREE.MeshBasicMaterial({ color: 0x2c5a7a });
 function buildMini(ci) {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const sh = new THREE.Mesh(S1, miniShell[ci]); sh.scale.set(2.3, 1.45, 1.9); sh.castShadow = true; body.add(sh);
-  const band = new THREE.Mesh(miniBand, miniWhite); band.rotation.x = Math.PI / 2; band.scale.set(2.28, 1.88, 1); band.position.y = -0.35; body.add(band);
-  const vis = new THREE.Mesh(S1, miniVisor); vis.scale.set(1.5, 0.62, 0.7); vis.position.set(0, 0.25, 1.45); body.add(vis);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0x3a4a55 });
-  [-0.55, 0.55].forEach(x => { const e = new THREE.Mesh(S1, eyeM); e.scale.setScalar(0.26); e.position.set(x, 0.3, 2.08); body.add(e); });
-  [0.42, -0.42].forEach(a => { const arm = new THREE.Mesh(miniArm, miniDark); arm.position.y = 0.75; arm.rotation.y = a; body.add(arm); });
-  const rotors = [[0.42, 1], [0.42, -1], [-0.42, 1], [-0.42, -1]].map(([a, s]) => { const b = new THREE.Mesh(miniBlade, miniDark); b.position.set(Math.cos(a) * 3.1 * s, 1.0, -Math.sin(a) * 3.1 * s); body.add(b); return b; });
-  root.scale.setScalar(0.55); scene.add(root); return { root, body, eyeM, rotors };
+  const V = MINI_VAR[ci % MINI_VAR.length], root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const hull = new THREE.Mesh(qBody, V.bodyM); hull.castShadow = true; body.add(hull);
+  const top = new THREE.Mesh(S1, V.bodyM); top.scale.set(0.42, 0.14, 0.3); top.position.y = 0.14; body.add(top);
+  const bat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.34), V.accM); bat.position.set(0, 0.2, -0.1); body.add(bat);
+  const rotors = [];
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const a = Math.atan2(sz, sx), ex = Math.cos(a) * 1.25, ez = Math.sin(a) * 1.25;
+    const arm = new THREE.Mesh(qArm, V.armM); arm.position.set(ex * 0.55, 0.04, ez * 0.55); arm.rotation.y = -a; arm.castShadow = true; body.add(arm);
+    const mo = new THREE.Mesh(qMotor, V.motorM); mo.position.set(ex, 0.1, ez); body.add(mo);
+    const pr = new THREE.Mesh(qProp, qPropM); pr.position.set(ex, 0.2, ez); pr.rotation.y = a; body.add(pr); rotors.push(pr);
+    if (!V.skid) { const lg = new THREE.Mesh(qLeg, V.armM); lg.position.set(ex * 0.78, -0.25, ez * 0.78); body.add(lg); }
+  }
+  if (V.skid) for (const x of [-0.42, 0.42]) {
+    for (const z of [-0.25, 0.25]) { const lg = new THREE.Mesh(qLeg, qBlack); lg.position.set(x, -0.25, z); lg.rotation.z = x > 0 ? -0.25 : 0.25; body.add(lg); }
+    const sk = new THREE.Mesh(qSkid, qBlack); sk.rotation.x = Math.PI / 2; sk.position.set(x * 1.3, -0.48, 0); body.add(sk);
+  }
+  const cam = new THREE.Mesh(qCam, qBlack); cam.position.set(0, -0.2, 0.3); body.add(cam);
+  const lens = new THREE.Mesh(qLens, qGlass); lens.rotation.x = Math.PI / 2; lens.position.set(0, -0.2, 0.42); body.add(lens);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0x441515 });
+  for (const sx of [-1, 1]) { const l = new THREE.Mesh(qLed, eyeM); l.position.set(sx * 0.88, 0.02, -0.88); body.add(l); }
+  root.scale.setScalar(V.scale * 1.55); scene.add(root); return { root, body, eyeM, rotors };
 }
 const M2ICON = {};
 {
@@ -921,13 +938,13 @@ function m2Build() {
   tries = 0; while (cnt('wind') < 16 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'wind', x, z }); }
   tries = 0; while (cnt('bat') < 18 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'bat', x, z }); }
   L.forEach((o, i) => {
-    Object.assign(o, buildMini(i % MINI_COLS.length));
+    Object.assign(o, buildMini(i % MINI_VAR.length));
     o.icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: M2ICON[o.type], transparent: true, depthWrite: false })); o.icon.scale.setScalar(2.6); scene.add(o.icon);
-    o.home = V3(o.x, o.tree ? o.tree.top().y - 0.2 : terrainH(o.x, o.z) + (o.type === 'crash' ? 0.9 : o.type === 'wind' ? 1.0 : 1.5), o.z);
+    o.home = V3(o.x, o.tree ? o.tree.top().y - 0.1 : terrainH(o.x, o.z) + (o.type === 'crash' ? 0.5 : o.type === 'wind' ? 0.4 : 0.82), o.z);
     o.yaw = m2rnd() * 6.28; o.tilt = o.type === 'crash' ? [0.7, -0.6][i % 2] : 0; o.puffT = m2rnd() * 2;
   });
   M2.list = L;
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = DOCK.x - 9 + c * 3.3, z = DOCK.z + 13 + r * 3.3; M2.slots.push(V3(x, Math.max(terrainH(x, z), WATER_Y) + 1.5, z)); }
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = DOCK.x - 9 + c * 3.3, z = DOCK.z + 13 + r * 3.3; M2.slots.push(V3(x, Math.max(terrainH(x, z), WATER_Y) + 0.82, z)); }
   M2.cRope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), new THREE.MeshBasicMaterial({ color: 0xffe066 })); M2.cRope.visible = false; scene.add(M2.cRope);
 }
 m2Build();
@@ -936,7 +953,7 @@ function m2Pose(o) {
   if (o.type === 'crash') { o.body.rotation.set(o.tilt * 0.5, 0, o.tilt); o.rotors[1].visible = false; }
   if (o.type === 'wind' && !o.tree) o.body.rotation.z = Math.PI;
   if (o.type === 'wind' && o.tree) o.body.rotation.set(0.5, 0, -0.4);
-  o.eyeM.color.set(0x3a4a55); o.icon.position.copy(o.home).add(V3(0, 3.4, 0));
+  o.eyeM.color.set(0x441515); o.icon.position.copy(o.home).add(V3(0, 2.6, 0));
 }
 function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0;
@@ -947,14 +964,14 @@ const m2Waiting = () => M2.list.filter(o => o.state === 'wait');
 function m2Nearest(p, filt) { let b = null, bd = 1e9; for (const o of M2.list) { if (o.state !== 'wait' || (filt && !filt(o))) continue; const d = hdist(p, o.root.position); if (d < bd) { bd = d; b = o; } } return b; }
 function m2Target() { if (ST.carry === 'drone') return V3(DOCK.x, PAD_Y, DOCK.z); const o = m2Nearest(pos, q => q !== (M2.momJob && M2.momJob.o)) || m2Nearest(pos); return o ? o.root.position.clone() : null; }
 function m2Save(o, how) {
-  o.state = 'home'; o.anim = 0; o.icon.visible = false; o.from = o.root.position.clone(); o.slot = M2.slots[M2.slotN++ % 50].clone(); o.eyeM.color.set(0x7ff0ff); o.rotors.forEach(b => { b.visible = true; });
+  o.state = 'home'; o.anim = 0; o.icon.visible = false; o.from = o.root.position.clone(); o.slot = M2.slots[M2.slotN++ % 50].clone(); o.eyeM.color.set(0x44ff88); o.rotors.forEach(b => { b.visible = true; });
   M2.saved++; heartAt(o.root.position.clone().add(V3(0, 3, 0)));
   if (how !== 'mom') say(how === 'bat' ? 39 : how === 'wind' ? 41 : 40);
   if (M2.saved === 25 && !M2.half) { M2.half = true; later(2.6, () => say(44)); }
 }
 function m2Hook() {
   const near = (p, r) => hdist(pos, p) < r;
-  if (ST.carry === 'drone') { if (near(DOCK, 9)) { const o = M2.carried; ST.carry = null; M2.carried = null; o.root.position.copy(DOCK).add(V3(-5, 1.5, 4)); o.body.rotation.set(0, 0, 0); m2Save(o, 'crash'); } else say(17); return; }
+  if (ST.carry === 'drone') { if (near(DOCK, 9)) { const o = M2.carried; ST.carry = null; M2.carried = null; o.root.position.copy(DOCK).add(V3(-5, 0.82, 4)); o.body.rotation.set(0, 0, 0); m2Save(o, 'crash'); } else say(17); return; }
   const o = m2Nearest(pos); if (!o || !near(o.root.position, 5)) { say(17); return; }
   if (o.type === 'crash') { ST.carry = 'drone'; M2.carried = o; o.state = 'carried'; o.icon.visible = false; if (M2.momJob && M2.momJob.o === o) M2.momJob = null; return; }
   if (o.type === 'wind') { o.state = 'lift'; o.anim = 0; o.icon.visible = false; if (M2.momJob && M2.momJob.o === o) M2.momJob = null; return; }
@@ -972,7 +989,7 @@ function m2Mom(mp, dt) {
   if (!M2.momJob && M2.momNext <= 0) { const o = m2Nearest(M.root.position, q => q.type === 'bat'); if (o) M2.momJob = { o, t: 0 }; M2.momNext = 40; }
   const J = M2.momJob; if (!J) return mp;
   if (J.o.state !== 'wait') { M2.momJob = null; return mp; }
-  const p = J.o.root.position.clone().add(V3(0, 8.4, 0));
+  const p = J.o.root.position.clone().add(V3(0, 7.6, 0));
   if (hdist(M.root.position, p) < 2.5) { J.t += dt; ropeTo(M.root.position.clone().add(V3(0, -4.4, 0)), J.o.root.position); if (J.t > 3) { m2Save(J.o, 'mom'); M2.momSaved++; say(42); M2.momJob = null; } }
   return p;
 }
@@ -983,18 +1000,18 @@ function m2Step(dt, t) {
   if (ST.spraying && ST.flying && ST.playing && !ST.done && tgtBat && hdist(pos, tgtBat.root.position) < 5 && pos.y - tgtBat.root.position.y < 14) {
     M2.charging = true; tgtBat.prog += dt / 2; const a = R.root.position.clone().add(V3(0, -2.5, 0)), b = tgtBat.root.position;
     M2.cRope.visible = true; M2.cRope.position.copy(a).lerp(b, 0.5); M2.cRope.scale.set(1, a.distanceTo(b), 1); M2.cRope.lookAt(b); M2.cRope.rotateX(Math.PI / 2);
-    tgtBat.eyeM.color.set((t * 6) % 1 < 0.5 ? 0xffe066 : 0x3a4a55);
+    tgtBat.eyeM.color.set((t * 6) % 1 < 0.5 ? 0xffe066 : 0x441515);
     if (tgtBat.prog >= 1) { if (M2.momJob && M2.momJob.o === tgtBat) M2.momJob = null; m2Save(tgtBat, 'bat'); }
   }
   for (const o of M2.list) {
     if (o.state === 'wait') {
-      o.icon.position.y = o.home.y + 3.4 + Math.sin(t * 3 + o.x) * 0.25;
+      o.icon.position.y = o.home.y + 2.6 + Math.sin(t * 3 + o.x) * 0.25;
       if (o.type === 'bat') o.icon.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(t * 4 + o.z));
-      if (o.type === 'crash' && hdist(o.home, camT) < 70 && t > o.puffT) { o.puffT = t + 0.8; puff(o.home.clone().add(V3(0, 0.8, 0)), 0x5a5a5a, 2.4, 0.9, 0.55, V3(0.3, 1.4, 0)); }
+      if (o.type === 'crash' && hdist(o.home, camT) < 70 && t > o.puffT) { o.puffT = t + 0.8; puff(o.home.clone().add(V3(0, 0.4, 0)), 0x5a5a5a, 2.4, 0.7, 0.55, V3(0.3, 1.4, 0)); }
       if (!M2.said[o.type] && ST.playing && hdist(pos, o.root.position) < 22 && ST.busy <= 0) { M2.said[o.type] = true; say(o.type === 'bat' ? 36 : o.type === 'crash' ? 37 : 38); }
-    } else if (o.state === 'carried') { o.root.position.copy(basket.position).add(V3(0, -0.9, 0)); o.body.rotation.set(0, 0, 0.2); }
+    } else if (o.state === 'carried') { o.root.position.copy(basket.position).add(V3(0, -0.75, 0)); o.body.rotation.set(0, 0, 0.2); }
     else if (o.state === 'lift') {
-      o.anim += dt; const u = Math.min(1, o.anim / 1.5); o.root.position.copy(o.home).add(V3(0, u * 3, 0)); o.body.rotation.z = lerp(o.body.rotation.z, 0, Math.min(1, dt * 4)); o.body.rotation.x = lerp(o.body.rotation.x, 0, Math.min(1, dt * 4));
+      o.anim += dt; const u = Math.min(1, o.anim / 1.5); o.root.position.copy(o.home).add(V3(0, u * 2.2, 0)); o.body.rotation.z = lerp(o.body.rotation.z, 0, Math.min(1, dt * 4)); o.body.rotation.x = lerp(o.body.rotation.x, 0, Math.min(1, dt * 4));
       o.rotors.forEach((b, i) => { b.rotation.y = t * 20 * u + i; }); if (u >= 1) m2Save(o, 'wind');
     } else if (o.state === 'home') {
       const d = o.from.distanceTo(o.slot), dur = 2 + d / 16; o.anim += dt; const u = Math.min(1, o.anim / dur), e = u * u * (3 - 2 * u);
