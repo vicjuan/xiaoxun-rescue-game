@@ -254,6 +254,7 @@ function baseH(x, z) {
 const PONDS = [{ x: -55, z: -96, r: 16, island: 4 }, { x: 80, z: 8, r: 6 }];
 function terrainH(x, z) {
   const d = Math.abs(x - riverX(z)), w = riverW(z) / 2; let h = lerp(baseH(x, z), -2.2, sm(0, 1, (w + 3 - d) / 3));
+  { const hq = Math.max(Math.abs(x - 37) - 22, Math.abs(z - 35) - 11); if (hq < 5) h = lerp(1.0, h, sm(0, 5, hq)); }
   for (const P of PONDS) { const q = Math.hypot(x - P.x, z - P.z); if (q < P.r + 4) { h = lerp(h, -2.2, sm(0, 1, (P.r + 3 - q) / 3)); if (P.island) h = Math.max(h, lerp(-2.2, 1.2, sm(P.island + 1.5, P.island - 1.5, q))); } }
   return h;
 }
@@ -359,7 +360,7 @@ function roundTree(x, z, h) {
 }
 const TAG = {};
 [[-22, -30, 9, 'p'], [-30, -12, 7, 'r', 'perch'], [-34, 6, 10, 'p', 'q1'], [-14, -42, 6, 'r', 'q2'], [-40, 26, 8, 'r'], [-40, -26, 9, 'p'], [-12, -60, 7, 'r'], [-46, 14, 7, 'p'],
- [11, 19, 7, 'r', 'wind'], [31, 27, 9, 'p', 'q3'], [10, -40, 8, 'p', 'q4'], [8, -56, 6, 'r'], [24, -16, 8, 'p'], [33, -15, 9, 'p', 'q5'], [28, -24, 7, 'r'], [37, -22, 8, 'p', 'q6'], [38, -9, 6, 'p'], [20, -24, 6, 'r'],
+ [11, 19, 7, 'r', 'wind'], [36, 17, 9, 'p', 'q3'], [10, -40, 8, 'p', 'q4'], [8, -56, 6, 'r'], [24, -16, 8, 'p'], [33, -15, 9, 'p', 'q5'], [28, -24, 7, 'r'], [37, -22, 8, 'p', 'q6'], [38, -9, 6, 'p'], [20, -24, 6, 'r'],
  [-50, -50, 8, 'r'], [45, 8, 8, 'p'], [50, -30, 9, 'r'], [-55, 30, 9, 'p']]
   .forEach(([x, z, h, k, tag]) => { const t = k === 'p' ? palm(x, z, h) : roundTree(x, z, h); if (tag) TAG[tag] = t; });
 const NEST_PALM = palm(-24, -4, 9, 0);
@@ -885,6 +886,33 @@ function hookAction() {
   if (['pickMonkey', 'dropMonkey', 'ring', 'pickNest', 'dropNest', 'pickKit', 'dropKit', 'pickKite', 'dropKite', 'pickDog', 'dropDog'].includes(k)) say(17);
 }
 
+/* ---------- 巡巡媽媽的大機庫（救回來的無人機住在裡面） ---------- */
+const HG = { x: 37, z: 35, hw: 22, hd: 11, h: 10, floor: 1.0 };
+const inHangar = (x, z, m = 0) => Math.abs(x - HG.x) < HG.hw - m && Math.abs(z - HG.z) < HG.hd - m;
+const archH = x => HG.h * Math.sqrt(Math.max(0, 1 - ((x - HG.x) / HG.hw) ** 2));
+const MOM_PAD = V3(HG.x - 15, HG.floor, HG.z + 2);
+{
+  const g = new THREE.Group(); g.position.set(HG.x, HG.floor, HG.z); scene.add(g);
+  const roofG = new THREE.CylinderGeometry(1, 1, 1, 48, 1, true, -Math.PI / 2, Math.PI); roofG.rotateX(-Math.PI / 2);
+  const roof = new THREE.Mesh(roofG, new THREE.MeshStandardMaterial({ color: 0xdff1f6, transparent: true, opacity: 0.26, roughness: 0.15, side: THREE.DoubleSide, depthWrite: false }));
+  roof.scale.set(HG.hw, HG.h, HG.hd * 2); roof.renderOrder = 3; g.add(roof);
+  const steel = std(0xe8ecef, { flatShading: false }), steelD = std(0x8a96a0, { flatShading: false });
+  for (let k = 0; k <= 6; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 6, 48, Math.PI), k === 0 || k === 6 ? steelD : steel); r.scale.set(HG.hw, HG.h, 14); r.position.z = -HG.hd + k * HG.hd / 3; r.castShadow = true; g.add(r); }
+  for (const sx of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, HG.hd * 2), steelD); rail.position.set(sx * HG.hw, 0.25, 0); g.add(rail); }
+  const sh = new THREE.Shape(); sh.moveTo(-HG.hw, 0); for (let i = 0; i <= 32; i++) { const a = Math.PI - i * Math.PI / 32; sh.lineTo(Math.cos(a) * HG.hw, Math.sin(a) * HG.h); } sh.closePath();
+  const back = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: 0xc9dde4, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })); back.position.z = -HG.hd; back.renderOrder = 3; g.add(back);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(HG.hw * 2, 0.3, HG.hd * 2), std(0xb9c0c5, { flatShading: false })); floor.position.y = -0.12; floor.receiveShadow = true; g.add(floor);
+  const lineM = new THREE.MeshBasicMaterial({ color: 0xffffff }), yel = new THREE.MeshBasicMaterial({ color: 0xffc93c });
+  for (let c = 0; c <= 10; c++) { const ln = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 17), lineM); ln.position.set(-9.5 + c * 3.1 - 1.55, 0.04, -0.5); g.add(ln); }
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(HG.hw * 2 - 1, 0.02, 0.35), yel); stripe.position.set(0, 0.04, HG.hd - 0.6); g.add(stripe);
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(4.2, 40), new THREE.MeshBasicMaterial({ color: 0xff8fb0 })); pad.rotation.x = -Math.PI / 2; pad.position.set(MOM_PAD.x - HG.x, 0.05, MOM_PAD.z - HG.z); g.add(pad);
+  const padIn = new THREE.Mesh(new THREE.CircleGeometry(3.3, 40), new THREE.MeshBasicMaterial({ color: 0xffffff })); padIn.rotation.x = -Math.PI / 2; padIn.position.set(MOM_PAD.x - HG.x, 0.06, MOM_PAD.z - HG.z); g.add(padIn);
+  const hs = new THREE.Shape(); hs.moveTo(0, -1.1); hs.bezierCurveTo(-2.2, 0.2, -1.1, 1.9, 0, 0.8); hs.bezierCurveTo(1.1, 1.9, 2.2, 0.2, 0, -1.1);
+  const ht = new THREE.Mesh(new THREE.ShapeGeometry(hs), new THREE.MeshBasicMaterial({ color: 0xff6e96, side: THREE.DoubleSide })); ht.rotation.x = -Math.PI / 2; ht.position.set(MOM_PAD.x - HG.x, 0.07, MOM_PAD.z - HG.z); g.add(ht);
+  const tex = canvasTex(640, 180, (c, w, h) => { c.fillStyle = '#163a34'; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 34); c.fill(); c.strokeStyle = '#ff8fb0'; c.lineWidth = 8; c.stroke(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe9a8'; c.font = '700 64px "Noto Sans TC", sans-serif'; c.fillText('巡巡媽媽的大機庫', w / 2, 70); c.fillStyle = '#a7e8dc'; c.font = '700 40px "Noto Sans TC", sans-serif'; c.fillText('救回來的無人機住在這裡', w / 2, 132); });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(15, 4.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); sign.position.set(0, HG.h + 2.4, HG.hd + 0.2); g.add(sign);
+  for (const sx of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 2.6, 8), steelD); post.position.set(sx * 5.5, HG.h + 0.3, HG.hd); g.add(post); }
+}
 /* ---------- 場景二：50 台無人機大救援 ---------- */
 const M2 = { list: [], slots: [], saved: 0, momSaved: 0, momNext: 25, momJob: null, said: {}, half: false, cRope: null };
 const m2rnd = (() => { let a = 20261129; return () => { a = a + 0x6D2B79F5 | 0; let q = Math.imul(a ^ a >>> 15, 1 | a); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }; })();
@@ -941,12 +969,12 @@ function m2Build() {
     o.yaw = m2rnd() * 6.28; o.tilt = o.type === 'crash' ? [0.7, -0.6][i % 2] : 0; o.puffT = m2rnd() * 2;
   });
   M2.list = L;
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = DOCK.x - 9 + c * 3.3, z = DOCK.z + 13 + r * 3.3; M2.slots.push(V3(x, Math.max(terrainH(x, z), WATER_Y) + 0.92, z)); }
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = HG.x - 9.5 + c * 3.1, z = HG.z - 7.3 + r * 3.4; M2.slots.push(V3(x, HG.floor + 0.66, z)); }
   M2.cRope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), new THREE.MeshBasicMaterial({ color: 0xffe066 })); M2.cRope.visible = false; scene.add(M2.cRope);
 }
 m2Build();
 function m2Pose(o) {
-  o.root.visible = true; o.icon.visible = o.state === 'wait'; o.root.position.copy(o.home); o.root.rotation.set(0, o.yaw, 0); o.body.rotation.set(0, 0, 0);
+  o.root.visible = true; o.root.scale.setScalar(1.7); o.icon.visible = o.state === 'wait'; o.root.position.copy(o.home); o.root.rotation.set(0, o.yaw, 0); o.body.rotation.set(0, 0, 0);
   if (o.type === 'crash') { o.body.rotation.set(o.tilt * 0.5, 0, o.tilt); o.rotors[1].visible = false; }
   if (o.type === 'wind' && !o.tree) o.body.rotation.z = Math.PI;
   if (o.type === 'wind' && o.tree) o.body.rotation.set(0.5, 0, -0.4);
@@ -959,29 +987,30 @@ function m2Reset() {
 }
 const m2Waiting = () => M2.list.filter(o => o.state === 'wait');
 function m2Nearest(p, filt) { let b = null, bd = 1e9; for (const o of M2.list) { if (o.state !== 'wait' || (filt && !filt(o))) continue; const d = hdist(p, o.root.position); if (d < bd) { bd = d; b = o; } } return b; }
-function m2Target() { if (ST.carry === 'drone') return V3(DOCK.x, PAD_Y, DOCK.z); const o = m2Nearest(pos, q => q !== (M2.momJob && M2.momJob.o)) || m2Nearest(pos); return o ? o.root.position.clone() : null; }
+function m2Target() { if (ST.carry === 'drone') return V3(HG.x, HG.floor, HG.z + 6); const o = m2Nearest(pos, q => q !== (M2.momJob && M2.momJob.o)) || m2Nearest(pos); return o ? o.root.position.clone() : null; }
 function m2Save(o, how) {
-  o.state = 'home'; o.anim = 0; o.icon.visible = false; o.from = o.root.position.clone(); o.slot = M2.slots[M2.slotN++ % 50].clone(); o.eyeM.color.set(0x44ff88); o.rotors.forEach(b => { b.visible = true; });
+  o.state = 'home'; o.anim = 0; o.entry = null; o.icon.visible = false; o.from = o.root.position.clone(); o.slot = M2.slots[M2.slotN++ % 50].clone(); o.eyeM.color.set(0x44ff88); o.rotors.forEach(b => { b.visible = true; });
   M2.saved++; heartAt(o.root.position.clone().add(V3(0, 3, 0)));
   if (how !== 'mom') say(how === 'bat' ? 39 : how === 'wind' ? 41 : 40);
   if (M2.saved === 25 && !M2.half) { M2.half = true; later(2.6, () => say(44)); }
 }
 function m2Hook() {
   const near = (p, r) => hdist(pos, p) < r;
-  if (ST.carry === 'drone') { if (near(DOCK, 9)) { const o = M2.carried; ST.carry = null; M2.carried = null; o.root.position.copy(DOCK).add(V3(-5, 0.92, 4)); o.body.rotation.set(0, 0, 0); m2Save(o, 'crash'); } else say(17); return; }
+  if (ST.carry === 'drone') { if (near(DOCK, 9) || inHangar(pos.x, pos.z, -3)) { const o = M2.carried; ST.carry = null; M2.carried = null; o.root.position.copy(DOCK).add(V3(-5, 0.92, 4)); o.body.rotation.set(0, 0, 0); m2Save(o, 'crash'); } else say(17); return; }
   const o = m2Nearest(pos); if (!o || !near(o.root.position, 5)) { say(17); return; }
   if (o.type === 'crash') { ST.carry = 'drone'; M2.carried = o; o.state = 'carried'; o.icon.visible = false; if (M2.momJob && M2.momJob.o === o) M2.momJob = null; return; }
   if (o.type === 'wind') { o.state = 'lift'; o.anim = 0; o.icon.visible = false; if (M2.momJob && M2.momJob.o === o) M2.momJob = null; return; }
   say(36);
 }
 function m2Hint() {
-  if (ST.carry === 'drone') return hdist(pos, DOCK) < 9 ? '到機庫了，按「吊籃」放下來修理' : '載著摔壞的無人機，飛回機庫';
+  if (ST.carry === 'drone') return hdist(pos, DOCK) < 9 || inHangar(pos.x, pos.z, -3) ? '到機庫了，按「吊籃」放下來修理' : '載著摔壞的無人機，飛回媽媽的大機庫';
   if (M2.charging) return '充電中…';
   const o = m2Nearest(pos); if (!o) return '全部救回來了！';
   return o.type === 'bat' ? '沒電的無人機 · 靠近後按住「充電」' : o.type === 'crash' ? '撞山摔壞的無人機 · 用「吊籃」載回機庫' : '被強風吹落的無人機 · 用「吊籃」扶起來';
 }
 function m2Mom(mp, dt) {
-  if (ST.mode !== 2 || ST.done) return mp;
+  if (ST.mode !== 2) return mp;
+  if (ST.done) return MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0));
   M2.momNext -= dt;
   if (!M2.momJob && M2.momNext <= 0) { const o = m2Nearest(M.root.position, q => q.type === 'bat'); if (o) M2.momJob = { o, t: 0 }; M2.momNext = 40; }
   const J = M2.momJob; if (!J) return mp;
@@ -1011,9 +1040,12 @@ function m2Step(dt, t) {
       o.anim += dt; const u = Math.min(1, o.anim / 1.5); o.root.position.copy(o.home).add(V3(0, u * 2.2, 0)); o.body.rotation.z = lerp(o.body.rotation.z, 0, Math.min(1, dt * 4)); o.body.rotation.x = lerp(o.body.rotation.x, 0, Math.min(1, dt * 4));
       o.rotors.forEach((b, i) => { b.rotation.y = t * 20 * u + i; }); o.discs.forEach(d => { d.visible = u > 0.3; }); if (u >= 1) m2Save(o, 'wind');
     } else if (o.state === 'home') {
-      const d = o.from.distanceTo(o.slot), dur = 2 + d / 16; o.anim += dt; const u = Math.min(1, o.anim / dur), e = u * u * (3 - 2 * u);
-      o.root.position.copy(o.from).lerp(o.slot, e); o.root.position.y += Math.sin(u * Math.PI) * Math.min(18, 4 + d * 0.15);
-      o.body.rotation.set(0, 0, 0); o.root.rotation.y = Math.atan2(o.slot.x - o.from.x, o.slot.z - o.from.z); o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(d => { d.visible = u < 0.97; });
+      if (!o.entry) { o.entry = V3(o.slot.x, HG.floor + Math.min(4.6, archH(o.slot.x) - 1.6), HG.z + HG.hd + 7); o.d1 = o.from.distanceTo(o.entry); o.t1 = 2 + o.d1 / 16; o.t2 = 1.2 + o.entry.distanceTo(o.slot) / 7; }
+      o.anim += dt; const u = Math.min(1, o.anim / (o.t1 + o.t2)); let A, B, e, arc = 0;
+      if (o.anim < o.t1) { const v = o.anim / o.t1; e = v * v * (3 - 2 * v); A = o.from; B = o.entry; arc = Math.sin(v * Math.PI) * Math.min(18, 4 + o.d1 * 0.15); }
+      else { const v = Math.min(1, (o.anim - o.t1) / o.t2); e = v * v * (3 - 2 * v); A = o.entry; B = o.slot; o.root.scale.setScalar(1.7 - 0.5 * e); }
+      o.root.position.copy(A).lerp(B, e); o.root.position.y += arc;
+      o.body.rotation.set(0, 0, 0); o.root.rotation.y = Math.atan2(B.x - A.x, B.z - A.z) || 0; o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(d => { d.visible = u < 0.97; });
       if (u >= 1) { o.state = 'parked'; o.root.rotation.y = 0; o.discs.forEach(d => { d.visible = false; }); }
     } else if (o.state === 'parked') { o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
@@ -1321,7 +1353,7 @@ function step(dt) {
   if (ST.stage === 2 && ST.ev.pullT) { const u = ST.stageT - ST.ev.pullT; if (u < 4) { const tr = TAG.wind, topW = tr.top(); mp = topW.clone().add(V3(0, 7.4, 0)); ropeTo(mp.clone().add(V3(0, -4.4, 0)), topW); } }
   if (ST.stage === 4 && k === 'light' && ST.hold > 0.5) { const rw = HUT.clone().add(V3(hutRoof.position.x, hutRoof.position.y + 3.7, 0)); mp = rw.clone().add(V3(0, 8.4, 0)); ropeTo(mp.clone().add(V3(0, -4.4, 0)), rw); }
   mp = m2Mom(mp, dt);
-  if (ST.landed > 0 && hdist(pos, DOCK) < 3.5) mp.lerp(V3(DOCK.x - 9, PAD_Y + 6, DOCK.z + 3), ST.landed);
+  if (ST.landed > 0 && hdist(pos, DOCK) < 3.5) mp.lerp(MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0)), ST.landed);
   M.root.position.lerp(mp, Math.min(1, dt * (towRope ? 3 : 2)));
   if (towRope) ropeTo(M.root.position.clone().add(V3(0, -4.4, 0)), boat2.localToWorld(V3(0, 0.9, 3)));
   M.root.rotation.y = lerp(M.root.rotation.y, Math.atan2(camera.position.x - M.root.position.x, camera.position.z - M.root.position.z) * 0.6 + ST.yaw * 0.4, Math.min(1, dt * 2));
