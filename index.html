@@ -923,6 +923,10 @@ const qArm = new THREE.CylinderGeometry(0.045, 0.045, 1, 10), qMotor = new THREE
 const qBlade = new THREE.BoxGeometry(1.15, 0.012, 0.08), qDisc = new THREE.CircleGeometry(0.6, 28), qLeg = new THREE.CylinderGeometry(0.022, 0.022, 0.6, 6), qFoot = new THREE.SphereGeometry(0.045, 8, 6), qLed = new THREE.SphereGeometry(0.05, 8, 6), qCam = new THREE.SphereGeometry(0.11, 12, 8);
 const qDiscM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
 const MINI_VAR = [0];
+const qEye = new THREE.PlaneGeometry(0.21, 0.21);
+const qEyeTex = canvasTex(128, 128, g => { g.fillStyle = '#1b1d22'; g.beginPath(); g.ellipse(64, 66, 40, 52, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 44, 15, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(78, 86, 7, 0, Math.PI * 2); g.fill(); });
+const qHeartTex = canvasTex(128, 128, g => { g.fillStyle = '#ff4f8e'; g.beginPath(); g.moveTo(64, 112); g.bezierCurveTo(-6, 62, 22, 4, 64, 36); g.bezierCurveTo(106, 4, 134, 62, 64, 112); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(42, 42, 11, 7, -0.6, 0, Math.PI * 2); g.fill(); });
+const qEyeM = new THREE.MeshBasicMaterial({ map: qEyeTex, transparent: true, side: THREE.DoubleSide }), qHeartM = new THREE.MeshBasicMaterial({ map: qHeartTex, transparent: true, side: THREE.DoubleSide });
 function buildMini() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const hull = new THREE.Mesh(S1, qWhite); hull.scale.set(0.36, 0.17, 0.72); hull.castShadow = true; body.add(hull);
@@ -942,8 +946,9 @@ function buildMini() {
     const ft = new THREE.Mesh(qFoot, qBlack); ft.position.set(ex, ey - 0.63, ez); body.add(ft);
     const led = new THREE.Mesh(qLed, sx > 0 ? navG : navR); led.position.set(ex, ey - 0.06, ez + sz * 0.1); body.add(led);
   }
-  const eyeM = { color: { set(c) { if (c === 0x44ff88) { navR.color.set(0xff2a2a); navG.color.set(0x2aff6a); } else if (c === 0xffe066) { navR.color.set(0xffe066); navG.color.set(0xffe066); } else { navR.color.set(0x3a1515); navG.color.set(0x153a1f); } } } };
-  root.scale.setScalar(1.7); scene.add(root); return { root, body, eyeM, rotors, discs };
+  const eyes = [-1, 1].map(sx => { const e = new THREE.Mesh(qEye, qEyeM); e.position.set(sx * 0.12, 0.035, 0.676); e.rotation.set(-0.12, sx * 0.22, 0); body.add(e); return e; });
+  const eyeM = { color: { set(c) { eyes.forEach(e => { e.material = c === 0x44ff88 ? qHeartM : qEyeM; }); if (c === 0x44ff88) { navR.color.set(0xff2a2a); navG.color.set(0x2aff6a); } else if (c === 0xffe066) { navR.color.set(0xffe066); navG.color.set(0xffe066); } else { navR.color.set(0x3a1515); navG.color.set(0x153a1f); } } } };
+  root.scale.setScalar(1.7); scene.add(root); return { root, body, eyeM, rotors, discs, eyes };
 }
 const M2ICON = {};
 {
@@ -978,7 +983,7 @@ function m2Pose(o) {
   if (o.type === 'crash') { o.body.rotation.set(o.tilt * 0.5, 0, o.tilt); o.rotors[1].visible = false; }
   if (o.type === 'wind' && !o.tree) o.body.rotation.z = Math.PI;
   if (o.type === 'wind' && o.tree) o.body.rotation.set(0.5, 0, -0.4);
-  o.eyeM.color.set(0x441515); o.discs.forEach(d => { d.visible = false; }); o.icon.position.copy(o.home).add(V3(0, 2.6, 0));
+  o.eyeM.color.set(0x441515); o.eyes.forEach(e => { e.scale.set(1, 1, 1); }); o.discs.forEach(d => { d.visible = false; }); o.icon.position.copy(o.home).add(V3(0, 2.6, 0));
 }
 function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0;
@@ -1031,6 +1036,7 @@ function m2Step(dt, t) {
   }
   for (const o of M2.list) {
     if (o.state === 'wait') {
+      const bl = ((t + o.x * 0.37) % 4.3) < 0.14; o.eyes.forEach(e => { e.scale.set(1, bl ? 0.12 : 1, 1); });
       o.icon.position.y = o.home.y + 2.6 + Math.sin(t * 3 + o.x) * 0.25;
       if (o.type === 'bat') o.icon.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(t * 4 + o.z));
       if (o.type === 'crash' && hdist(o.home, camT) < 70 && t > o.puffT) { o.puffT = t + 0.8; puff(o.home.clone().add(V3(0, 0.4, 0)), 0x5a5a5a, 2.4, 0.7, 0.55, V3(0.3, 1.4, 0)); }
@@ -1047,7 +1053,7 @@ function m2Step(dt, t) {
       o.root.position.copy(A).lerp(B, e); o.root.position.y += arc;
       o.body.rotation.set(0, 0, 0); o.root.rotation.y = Math.atan2(B.x - A.x, B.z - A.z) || 0; o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(d => { d.visible = u < 0.97; });
       if (u >= 1) { o.state = 'parked'; o.root.rotation.y = 0; o.discs.forEach(d => { d.visible = false; }); }
-    } else if (o.state === 'parked') { o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
+    } else if (o.state === 'parked') { const hp = 1 + 0.12 * Math.sin(t * 5 + o.x); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
   if (M2.saved >= 50 && !ST.done) {
     ST.done = true; say(43); const sec = Math.round(ST.time), st = sec < 600 ? 3 : sec < 900 ? 2 : 1;
