@@ -129,6 +129,19 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
 .btns{right:calc(clamp(10px,3vw,24px) + env(safe-area-inset-right));bottom:calc(clamp(10px,3vw,24px) + env(safe-area-inset-bottom))}
 @media (orientation:landscape) and (max-height:520px){.gauges{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;justify-items:center;column-gap:8px;row-gap:0}.speedo{width:66px}}
 @media (min-width:900px) and (pointer:coarse){.joy{width:170px}.act{width:104px;font-size:19px}}
+/* 美國手：左搖桿升降＋轉向，右搖桿前後左右 */
+.joy .lab{position:absolute;display:none;font:700 11px var(--body);color:rgba(255,255,255,.9);pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.7);white-space:nowrap}
+.joy .lt{top:5px;left:50%;transform:translateX(-50%)}.joy .lb{bottom:5px;left:50%;transform:translateX(-50%)}.joy .ll{left:5px;top:50%;transform:translateY(-50%)}.joy .lr{right:5px;top:50%;transform:translateY(-50%)}
+#joyL{display:none}#joyL .knob{background:rgba(127,220,255,.92)}
+body.us #joyL{display:block}body.us .joy .lab{display:block}
+body.us #joy{left:auto;right:calc(clamp(10px,3vw,24px) + env(safe-area-inset-right))}
+body.us .btns{right:auto;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:8px;width:min(calc(100% - 2 * clamp(110px,24vw,150px) - 34px),360px)}
+body.us .act{width:clamp(50px,11vw,88px);font-size:clamp(12px,2.6vw,17px)}
+body.us .say{bottom:clamp(150px,33%,240px)}
+@media (min-width:900px) and (pointer:coarse){body.us .btns{width:min(calc(100% - 2 * 170px - 40px),380px)}body.us .act{width:92px}}
+.hud #ctrlBtn{margin-left:auto}.hud #ctrlBtn ~ .mini{margin-left:0}
+@media (max-width:600px){.hud .mini{font-size:11px;padding:5px 7px}.hud #ctrlBtn .lg{display:none}}
+@media (max-width:600px) and (orientation:portrait){.throttle{top:19%;bottom:52%}.lift{top:28%;bottom:33%}}
 .err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:20px;text-align:center}
 </style>
 </head>
@@ -145,6 +158,7 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
   <div class="stage" id="stage">
     <div class="hud">
       <div class="mission"><span id="mission">任務</span><div class="prog" id="prog"><i id="progFill"></i></div></div>
+      <button class="mini" id="ctrlBtn" type="button"><span class="lg">搖桿：</span><span id="ctrlTxt">美國手</span></button>
       <button class="mini" id="mapBtn" type="button" hidden>地圖</button>
       <button class="mini" id="voiceBtn" type="button" aria-pressed="true">聲音：開</button>
       <div class="meters"><span class="tankBox">水箱 <span class="bar"><i id="tank"></i></span></span> <span id="clock">0:00</span> <span class="starN">★ <b id="starN">0</b>/12</span></div>
@@ -153,7 +167,8 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
     <div class="title" id="title"><b id="titleB"></b><span id="titleS"></span></div>
     <div class="badge" id="thermalBadge">熱成像 ON</div>
     <div class="edge" id="edge"><svg viewBox="0 0 40 40"><path d="M20 3 L36 34 L20 26 L4 34 Z" fill="#ffd34d" stroke="#5a3a00" stroke-width="2"/></svg></div>
-    <div class="joy" id="joy" aria-label="移動搖桿"><div class="knob" id="knob"></div></div>
+    <div class="joy" id="joyL" aria-label="升降和轉向搖桿"><span class="lab lt">上升</span><span class="lab lb">下降</span><span class="lab ll">左轉</span><span class="lab lr">右轉</span><div class="knob" id="knobL"></div></div>
+    <div class="joy" id="joy" aria-label="移動搖桿"><span class="lab lt">前進</span><span class="lab lb">後退</span><span class="lab ll">左</span><span class="lab lr">右</span><div class="knob" id="knob"></div></div>
     <div class="lift" id="lift" aria-label="高度升降機">
       <span class="altTitle">高度<small>上下滑</small></span>
       <button class="liftBtn" id="up" type="button" aria-label="上升">▲</button>
@@ -202,7 +217,7 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
         <button class="scene s1" id="go1" type="button"><b>場景一</b><span>七關救援任務</span><small>森林火災、淹水、大風、土石流、地震、村莊和湖、農場和海邊</small></button>
         <button class="scene s2" id="go2" type="button"><b>場景二</b><span>50 台無人機大救援</span><small>有的沒電、有的撞山摔落、有的被強風吹落，把它們全部救回機庫</small></button>
       </div>
-      <p class="help"><b>起飛／降落</b>：綠色按鈕（T 鍵）· <b>移動</b>：左下角搖桿（方向鍵或 WASD）· <b>高度</b>：左邊的高度尺上下滑（R／F 鍵）· <b>快慢</b>：上方的滑桿上下滑（G 鍵）<br><b>吊籃</b>：橘色按鈕（E 鍵）· <b>灑水／充電</b>：按住藍色按鈕（空白鍵）</p>
+      <p class="help"><b>美國手搖桿</b>：左搖桿上下＝上升／下降、左右＝左轉／右轉（W／S、A／D 鍵）；右搖桿＝前後左右移動（方向鍵）· 右上角可以換成「簡單」單搖桿<br><b>起飛／降落</b>：綠色按鈕（T 鍵），左搖桿往上推也會起飛 · <b>高度</b>：左邊的高度尺 · <b>快慢</b>：上方的滑桿（G 鍵）<br><b>吊籃</b>：橘色按鈕（E 鍵）· <b>灑水／充電</b>：按住藍色按鈕（空白鍵）</p>
     </div>
     <div class="overlay" id="end" style="display:none">
       <h2>任務完成！</h2>
@@ -766,7 +781,7 @@ function nextTask() {
 }
 function resetWorld() {
   Object.assign(ST, { stage: 0, task: 0, carry: null, tank: 1, time: 0, done: false, spraying: false, rope: 0, landed: 0, hold: 0, stageT: 0, taskT: 0, busy: 0, emptyWarned: false, ev: {} });
-  ST.vel.set(0, 0, 0); pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.yaw = Math.PI; ST.flying = false; ST.altT = 9; flyUI(); setThr(0.45);
+  ST.vel.set(0, 0, 0); pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.yaw = Math.PI; ST.camYaw = Math.PI; ST.flying = false; ST.altT = 9; flyUI(); setThr(0.45);
   Object.assign(env, { smoke: 0, storm: 0, rain: 0, flood: 0, wind: 0, night: 0, rainbow: 0, thermal: 0 });
   NEST.g.position.copy(NEST_PALM.top()); KIT.visible = false; boat.visible = false; lifeRing.visible = false;
   [roofP, hiker, resA, resB, quakeP, boatDriver].forEach(p => { p.g.visible = false; p.ring.visible = false; });
@@ -805,6 +820,21 @@ joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCa
 joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
 const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; input.x = input.z = 0; knob.style.transform = ''; };
 joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+const ctrl = { us: true }; try { ctrl.us = localStorage.getItem('xiaoxun-ctrl') !== 'simple'; } catch (e) {}
+const input2 = { x: 0, y: 0 };
+function ctrlUI() { document.body.classList.toggle('us', ctrl.us); $('ctrlTxt').textContent = ctrl.us ? '美國手' : '簡單'; $('ctrlBtn').setAttribute('aria-label', ctrl.us ? '現在是美國手雙搖桿，點一下換成簡單單搖桿' : '現在是簡單單搖桿，點一下換成美國手雙搖桿'); }
+$('ctrlBtn').addEventListener('click', () => { ctrl.us = !ctrl.us; try { localStorage.setItem('xiaoxun-ctrl', ctrl.us ? 'us' : 'simple'); } catch (e) {} ctrlUI(); });
+ctrlUI();
+const joyL = $('joyL'), knobL = $('knobL'); let joyLId = null;
+function joyLMove(e) {
+  const r = joyL.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R0 = r.width / 2;
+  let dx = (e.clientX - cx) / R0, dy = (e.clientY - cy) / R0; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+  input2.x = dx; input2.y = dy; knobL.style.transform = `translate(${dx * R0 * 0.6}px,${dy * R0 * 0.6}px)`;
+}
+joyL.addEventListener('pointerdown', e => { joyLId = e.pointerId; joyL.setPointerCapture(e.pointerId); joyLMove(e); e.preventDefault(); });
+joyL.addEventListener('pointermove', e => { if (e.pointerId === joyLId) joyLMove(e); });
+const joyLEnd = e => { if (e.pointerId !== joyLId) return; joyLId = null; input2.x = input2.y = 0; knobL.style.transform = ''; };
+joyL.addEventListener('pointerup', joyLEnd); joyL.addEventListener('pointercancel', joyLEnd);
 const sprayBtn = $('spray');
 sprayBtn.addEventListener('pointerdown', e => { ST.spraying = true; sprayBtn.classList.add('on'); sprayBtn.setPointerCapture(e.pointerId); e.preventDefault(); });
 const sprayEnd = () => { ST.spraying = false; sprayBtn.classList.remove('on'); };
@@ -923,7 +953,7 @@ const qWhite = std(0xffffff, { roughness: 0.35, flatShading: false }), qGrey = s
 const qArm = new THREE.CylinderGeometry(0.075, 0.075, 1, 12), qDisc = new THREE.CircleGeometry(0.5, 28), qFace = new THREE.PlaneGeometry(1, 1);
 const qDiscM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
 const faceTex = draw => canvasTex(128, 128, draw);
-const qEyeTex = faceTex(g => { g.fillStyle = '#1b1d22'; g.beginPath(); g.ellipse(64, 66, 40, 52, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 44, 15, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(78, 86, 7, 0, Math.PI * 2); g.fill(); });
+const qEyeTex = faceTex(g => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(64, 64, 54, 60, 0, 0, Math.PI * 2); g.fill(); g.lineWidth = 9; g.strokeStyle = '#1b1d22'; g.stroke(); g.fillStyle = '#1b1d22'; g.beginPath(); g.ellipse(64, 72, 34, 42, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(52, 54, 13, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(76, 90, 6, 0, Math.PI * 2); g.fill(); });
 const qHeartTex = faceTex(g => { g.fillStyle = '#ff4f8e'; g.beginPath(); g.moveTo(64, 112); g.bezierCurveTo(-6, 62, 22, 4, 64, 36); g.bezierCurveTo(106, 4, 134, 62, 64, 112); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(42, 42, 11, 7, -0.6, 0, Math.PI * 2); g.fill(); });
 const qSadTex = faceTex(g => { g.strokeStyle = '#3a2a2a'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.arc(64, 98, 26, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); });
 const qSmileTex = faceTex(g => { g.fillStyle = '#5a2030'; g.beginPath(); g.moveTo(30, 48); g.quadraticCurveTo(64, 120, 98, 48); g.closePath(); g.fill(); g.fillStyle = '#ff7f9f'; g.beginPath(); g.ellipse(64, 80, 16, 10, 0, 0, Math.PI * 2); g.fill(); });
@@ -938,7 +968,7 @@ function buildMini(ci) {
   const stem = new THREE.Mesh(qArm, qGrey); stem.scale.set(0.35, 0.3, 0.35); stem.position.y = 0.52; body.add(stem);
   const ballM = new THREE.MeshBasicMaterial({ color: 0x9aa0a6 }); const ball = new THREE.Mesh(S1, ballM); ball.scale.setScalar(0.09); ball.position.y = 0.7; body.add(ball);
   const face = (m, x, y, z, w, ry, rx = 0) => { const p = new THREE.Mesh(qFace, m); p.scale.set(w, w, 1); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); body.add(p); return p; };
-  const eyes = [-1, 1].map(sx => face(qEyeM, sx * 0.15, 0.07, 0.462, 0.26, sx * 0.32, -0.12));
+  const eyes = [-1, 1].map(sx => face(qEyeM, sx * 0.165, 0.08, 0.462, 0.32, sx * 0.36, -0.12));
   [-1, 1].forEach(sx => face(qCheekM, sx * 0.29, -0.07, 0.385, 0.2, sx * 0.62));
   const mouth = face(qSadM, 0, -0.1, 0.468, 0.16, 0, 0.18);
   const rotors = [], discs = [];
@@ -951,7 +981,7 @@ function buildMini(ci) {
   }
   for (const sx of [-1, 1]) { const ft = new THREE.Mesh(S1, qWhite); ft.scale.set(0.11, 0.08, 0.14); ft.position.set(sx * 0.2, -0.42, 0.04); body.add(ft); }
   const eyeM = { color: { set(c) { const ok = c === 0x44ff88; eyes.forEach(e => { e.material = ok ? qHeartM : qEyeM; }); mouth.material = ok ? qSmileM : qSadM; ballM.color.set(ok ? 0xff6fa8 : c === 0xffe066 ? 0xffe066 : 0x9aa0a6); } } };
-  root.scale.setScalar(1.7); scene.add(root); return { root, body, eyeM, rotors, discs, eyes };
+  root.scale.setScalar(2.6); scene.add(root); return { root, body, eyeM, rotors, discs, eyes };
 }
 const M2ICON = {};
 {
@@ -973,20 +1003,20 @@ function m2Build() {
   L.forEach((o, i) => {
     Object.assign(o, buildMini(i));
     o.icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: M2ICON[o.type], transparent: true, depthWrite: false })); o.icon.scale.setScalar(2.6); scene.add(o.icon);
-    o.home = V3(o.x, o.tree ? o.tree.top().y - 0.1 : terrainH(o.x, o.z) + (o.type === 'crash' ? 0.6 : o.type === 'wind' ? 0.8 : 0.85), o.z);
+    o.home = V3(o.x, o.tree ? o.tree.top().y - 0.1 : terrainH(o.x, o.z) + (o.type === 'crash' ? 0.9 : o.type === 'wind' ? 1.2 : 1.3), o.z);
     o.yaw = m2rnd() * 6.28; o.tilt = o.type === 'crash' ? [0.7, -0.6][i % 2] : 0; o.puffT = m2rnd() * 2;
   });
   M2.list = L;
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = HG.x - 9.5 + c * 3.1, z = HG.z - 7.3 + r * 3.4; M2.slots.push(V3(x, HG.floor + 0.6, z)); }
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = HG.x - 9.5 + c * 3.1, z = HG.z - 7.3 + r * 3.4; M2.slots.push(V3(x, HG.floor + 0.66, z)); }
   M2.cRope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), new THREE.MeshBasicMaterial({ color: 0xffe066 })); M2.cRope.visible = false; scene.add(M2.cRope);
 }
 m2Build();
 function m2Pose(o) {
-  o.root.visible = true; o.root.scale.setScalar(1.7); o.icon.visible = o.state === 'wait'; o.root.position.copy(o.home); o.root.rotation.set(0, o.yaw, 0); o.body.rotation.set(0, 0, 0);
+  o.root.visible = true; o.root.scale.setScalar(2.6); o.icon.visible = o.state === 'wait'; o.root.position.copy(o.home); o.root.rotation.set(0, o.yaw, 0); o.body.rotation.set(0, 0, 0);
   if (o.type === 'crash') { o.body.rotation.set(o.tilt * 0.5, 0, o.tilt); o.rotors[1].visible = false; }
   if (o.type === 'wind' && !o.tree) o.body.rotation.z = Math.PI;
   if (o.type === 'wind' && o.tree) o.body.rotation.set(0.5, 0, -0.4);
-  o.eyeM.color.set(0x441515); o.eyes.forEach(e => { e.scale.set(0.26, 0.26, 1); }); o.discs.forEach(d => { d.visible = false; }); o.icon.position.copy(o.home).add(V3(0, 2.6, 0));
+  o.eyeM.color.set(0x441515); o.eyes.forEach(e => { e.scale.set(0.32, 0.32, 1); }); o.discs.forEach(d => { d.visible = false; }); o.icon.position.copy(o.home).add(V3(0, 3.6, 0));
 }
 function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0;
@@ -1004,8 +1034,8 @@ function m2Save(o, how) {
 }
 function m2Hook() {
   const near = (p, r) => hdist(pos, p) < r;
-  if (ST.carry === 'drone') { if (near(DOCK, 9) || inHangar(pos.x, pos.z, -3)) { const o = M2.carried; ST.carry = null; M2.carried = null; o.root.position.copy(DOCK).add(V3(-5, 0.92, 4)); o.body.rotation.set(0, 0, 0); m2Save(o, 'crash'); } else say(17); return; }
-  const o = m2Nearest(pos); if (!o || !near(o.root.position, 5)) { say(17); return; }
+  if (ST.carry === 'drone') { if (near(DOCK, 9) || inHangar(pos.x, pos.z, -3)) { const o = M2.carried; ST.carry = null; M2.carried = null; o.root.position.copy(DOCK).add(V3(-5, 1.3, 4)); o.body.rotation.set(0, 0, 0); m2Save(o, 'crash'); } else say(17); return; }
+  const o = m2Nearest(pos); if (!o || !near(o.root.position, 6)) { say(17); return; }
   if (o.type === 'crash') { ST.carry = 'drone'; M2.carried = o; o.state = 'carried'; o.icon.visible = false; if (M2.momJob && M2.momJob.o === o) M2.momJob = null; return; }
   if (o.type === 'wind') { o.state = 'lift'; o.anim = 0; o.icon.visible = false; if (M2.momJob && M2.momJob.o === o) M2.momJob = null; return; }
   say(36);
@@ -1023,7 +1053,7 @@ function m2Mom(mp, dt) {
   if (!M2.momJob && M2.momNext <= 0) { const o = m2Nearest(M.root.position, q => q.type === 'bat'); if (o) M2.momJob = { o, t: 0 }; M2.momNext = 40; }
   const J = M2.momJob; if (!J) return mp;
   if (J.o.state !== 'wait') { M2.momJob = null; return mp; }
-  const p = J.o.root.position.clone().add(V3(0, 7.6, 0));
+  const p = J.o.root.position.clone().add(V3(0, 8.6, 0));
   if (hdist(M.root.position, p) < 2.5) { J.t += dt; ropeTo(M.root.position.clone().add(V3(0, -4.4, 0)), J.o.root.position); if (J.t > 3) { m2Save(J.o, 'mom'); M2.momSaved++; say(42); M2.momJob = null; } }
   return p;
 }
@@ -1031,7 +1061,7 @@ function m2Step(dt, t) {
   M2.charging = false; M2.cRope.visible = false;
   if (ST.mode !== 2) return;
   const tgtBat = m2Nearest(pos, q => q.type === 'bat');
-  if (ST.spraying && ST.flying && ST.playing && !ST.done && tgtBat && hdist(pos, tgtBat.root.position) < 5 && pos.y - tgtBat.root.position.y < 14) {
+  if (ST.spraying && ST.flying && ST.playing && !ST.done && tgtBat && hdist(pos, tgtBat.root.position) < 6 && pos.y - tgtBat.root.position.y < 14) {
     M2.charging = true; tgtBat.prog += dt / 2; const a = R.root.position.clone().add(V3(0, -2.5, 0)), b = tgtBat.root.position;
     M2.cRope.visible = true; M2.cRope.position.copy(a).lerp(b, 0.5); M2.cRope.scale.set(1, a.distanceTo(b), 1); M2.cRope.lookAt(b); M2.cRope.rotateX(Math.PI / 2);
     tgtBat.eyeM.color.set((t * 6) % 1 < 0.5 ? 0xffe066 : 0x441515);
@@ -1039,24 +1069,25 @@ function m2Step(dt, t) {
   }
   for (const o of M2.list) {
     if (o.state === 'wait') {
-      const bl = ((t + o.x * 0.37) % 4.3) < 0.14; o.eyes.forEach(e => { e.scale.set(0.26, bl ? 0.03 : 0.26, 1); });
-      o.icon.position.y = o.home.y + 2.6 + Math.sin(t * 3 + o.x) * 0.25;
+      { let dy = Math.atan2(camera.position.x - o.root.position.x, camera.position.z - o.root.position.z) - o.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); o.root.rotation.y += dy * Math.min(1, dt * 2); }
+      const bl = ((t + o.x * 0.37) % 4.3) < 0.14; o.eyes.forEach(e => { e.scale.set(0.32, bl ? 0.04 : 0.32, 1); });
+      o.icon.position.y = o.home.y + 3.6 + Math.sin(t * 3 + o.x) * 0.25;
       if (o.type === 'bat') o.icon.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(t * 4 + o.z));
       if (o.type === 'crash' && hdist(o.home, camT) < 70 && t > o.puffT) { o.puffT = t + 0.8; puff(o.home.clone().add(V3(0, 0.4, 0)), 0x5a5a5a, 2.4, 0.7, 0.55, V3(0.3, 1.4, 0)); }
       if (!M2.said[o.type] && ST.playing && hdist(pos, o.root.position) < 22 && ST.busy <= 0) { M2.said[o.type] = true; say(o.type === 'bat' ? 36 : o.type === 'crash' ? 37 : 38); }
-    } else if (o.state === 'carried') { o.root.position.copy(basket.position).add(V3(0, -0.75, 0)); o.body.rotation.set(0, 0, 0.2); }
+    } else if (o.state === 'carried') { o.root.position.copy(basket.position).add(V3(0, -1.2, 0)); o.body.rotation.set(0, 0, 0.2); }
     else if (o.state === 'lift') {
-      o.anim += dt; const u = Math.min(1, o.anim / 1.5); o.root.position.copy(o.home).add(V3(0, u * 2.2, 0)); o.body.rotation.z = lerp(o.body.rotation.z, 0, Math.min(1, dt * 4)); o.body.rotation.x = lerp(o.body.rotation.x, 0, Math.min(1, dt * 4));
+      o.anim += dt; const u = Math.min(1, o.anim / 1.5); o.root.position.copy(o.home).add(V3(0, u * 2.6, 0)); o.body.rotation.z = lerp(o.body.rotation.z, 0, Math.min(1, dt * 4)); o.body.rotation.x = lerp(o.body.rotation.x, 0, Math.min(1, dt * 4));
       o.rotors.forEach((b, i) => { b.rotation.y = t * 20 * u + i; }); o.discs.forEach(d => { d.visible = u > 0.3; }); if (u >= 1) m2Save(o, 'wind');
     } else if (o.state === 'home') {
       if (!o.entry) { o.entry = V3(o.slot.x, HG.floor + Math.min(4.6, archH(o.slot.x) - 1.6), HG.z + HG.hd + 7); o.d1 = o.from.distanceTo(o.entry); o.t1 = 2 + o.d1 / 16; o.t2 = 1.2 + o.entry.distanceTo(o.slot) / 7; }
       o.anim += dt; const u = Math.min(1, o.anim / (o.t1 + o.t2)); let A, B, e, arc = 0;
       if (o.anim < o.t1) { const v = o.anim / o.t1; e = v * v * (3 - 2 * v); A = o.from; B = o.entry; arc = Math.sin(v * Math.PI) * Math.min(18, 4 + o.d1 * 0.15); }
-      else { const v = Math.min(1, (o.anim - o.t1) / o.t2); e = v * v * (3 - 2 * v); A = o.entry; B = o.slot; o.root.scale.setScalar(1.7 - 0.5 * e); }
+      else { const v = Math.min(1, (o.anim - o.t1) / o.t2); e = v * v * (3 - 2 * v); A = o.entry; B = o.slot; o.root.scale.setScalar(2.6 - 1.3 * e); }
       o.root.position.copy(A).lerp(B, e); o.root.position.y += arc;
       o.body.rotation.set(0, 0, 0); o.root.rotation.y = Math.atan2(B.x - A.x, B.z - A.z) || 0; o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(d => { d.visible = u < 0.97; });
       if (u >= 1) { o.state = 'parked'; o.root.rotation.y = 0; o.discs.forEach(d => { d.visible = false; }); }
-    } else if (o.state === 'parked') { const hp = 0.26 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
+    } else if (o.state === 'parked') { const hp = 0.32 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
   if (M2.saved >= 50 && !ST.done) {
     ST.done = true; say(43); const sec = Math.round(ST.time), st = sec < 600 ? 3 : sec < 900 ? 2 : 1;
@@ -1135,16 +1166,24 @@ function step(dt) {
 
   // input & motion
   let ix = input.x, iz = input.z;
-  if (keys.ArrowLeft || keys.KeyA) ix = -1; if (keys.ArrowRight || keys.KeyD) ix = 1;
-  if (keys.ArrowUp || keys.KeyW) iz = -1; if (keys.ArrowDown || keys.KeyS) iz = 1;
+  if (ctrl.us) { if (keys.ArrowLeft) ix = -1; if (keys.ArrowRight) ix = 1; if (keys.ArrowUp) iz = -1; if (keys.ArrowDown) iz = 1; }
+  else { if (keys.ArrowLeft || keys.KeyA) ix = -1; if (keys.ArrowRight || keys.KeyD) ix = 1; if (keys.ArrowUp || keys.KeyW) iz = -1; if (keys.ArrowDown || keys.KeyS) iz = 1; }
   const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
   const SPEED = SPEED_MIN + (SPEED_MAX - SPEED_MIN) * ST.thr, a = active ? 1 : 0;
-  ST.vel.lerp(V3(ix * SPEED * a, 0, iz * SPEED * a), Math.min(1, dt * 3.2));
+  let mvx = ix, mvz = iz; ST.usLift = 0;
+  if (ctrl.us) {
+    const fwd = -iz, str = ix; mvx = Math.sin(ST.yaw) * fwd - Math.cos(ST.yaw) * str; mvz = Math.cos(ST.yaw) * fwd + Math.sin(ST.yaw) * str;
+    const yawIn = clamp(input2.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), -1, 1), thIn = clamp(-input2.y + (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), -1, 1);
+    if (active && Math.abs(yawIn) > 0.12) ST.yaw -= yawIn * 1.5 * dt;
+    if (Math.abs(thIn) > 0.15) ST.usLift = thIn;
+    if (thIn > 0.6 && !ST.flying && ST.playing && !ST.done && ST.busy <= 0 && !ST.ev.docked) toggleFly();
+  }
+  ST.vel.lerp(V3(mvx * SPEED * a, 0, mvz * SPEED * a), Math.min(1, dt * 3.2));
   const nx = pos.x + (ST.vel.x + env.wind * 4.5 * (ST.flying ? 1 : 0)) * dt, nz = pos.z + ST.vel.z * dt;
   pos.x = clamp(nx, -X_LIM, X_LIM); pos.z = clamp(nz, Z_MIN, Z_MAX);
   if (active && il > 0.3 && (nx !== pos.x || nz !== pos.z)) { const sea = nz > Z_MAX; ST.edgeMsg = sea ? '前面是大海，太遠了，往回飛吧' : '前面是高山，飛不過去了，往回飛吧'; ST.edgeUntil = simClock + 2; if (simClock > (ST.edgeSaid || -99) + 10) { ST.edgeSaid = simClock; say(sea ? 34 : 33); } }
   const ground = Math.max(terrainH(pos.x, pos.z), WATER_Y, env.flood > 0.01 ? floodY() : -9);
-  if (ST.playing && ST.flying && !ST.done) ST.altT = clamp(ST.altT + liftDir * 7 * dt + ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 7 * dt, ALT_MIN, ALT_MAX);
+  if (ST.playing && ST.flying && !ST.done) ST.altT = clamp(ST.altT + liftDir * 7 * dt + ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 7 * dt + ST.usLift * 8 * dt, ALT_MIN, ALT_MAX);
   const onPad = hdist(pos, DOCK) < 6;
   const landY = (onPad ? PAD_Y : terrainH(pos.x, pos.z)) + 2.75;
   let wantY = ST.flying ? Math.max(ground + ST.altT + 2.5, landY) : landY;
@@ -1156,7 +1195,7 @@ function step(dt) {
   const bob = ST.flying ? Math.sin(t * 3) * 0.25 * clamp(alt / 2, 0, 1) : 0;
   R.root.position.set(pos.x + Math.sin(t * 7.3) * 0.4 * env.wind * (1 - ST.landed), pos.y + bob, pos.z);
   const sp = Math.hypot(ST.vel.x, ST.vel.z);
-  if (sp > 1.5) { let d = Math.atan2(ST.vel.x, ST.vel.z) - ST.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); ST.yaw += d * Math.min(1, dt * 6); }
+  if (sp > 1.5 && !ctrl.us) { let d = Math.atan2(ST.vel.x, ST.vel.z) - ST.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); ST.yaw += d * Math.min(1, dt * 6); }
   R.root.rotation.y = ST.yaw; R.body.rotation.set(clamp(sp * 0.02, 0, 0.3), 0, env.wind * (-0.2 + Math.sin(t * 11) * 0.1) * (1 - ST.landed));
   ST.spin = lerp(ST.spin || 0, ST.flying ? 32 : 0, Math.min(1, dt * 2)); ST.rot = (ST.rot || 0) + ST.spin * dt; R.rotors.forEach((b, i) => { b.rotation.y = ST.rot + i; });
   const blink = (t % 3.7) < 0.12 ? 0.15 : 1; R.eyes.forEach(e => e.scale.set(0.26, 0.26 * blink, 0.26));
@@ -1408,8 +1447,13 @@ function step(dt) {
   ring.visible = !!ringOn;
   if (tg) { arrow.position.copy(tg).add(V3(0, 7 + Math.sin(t * 4) * 0.6, 0)); arrow.rotation.y = t * 2; ring.position.copy(tg).add(V3(0, 0.3, 0)); ring.scale.setScalar(1 + Math.sin(t * 4) * 0.06); }
   // camera
-  camT.lerp(R.root.position.clone().add(V3(0, -4, -6)), Math.min(1, dt * 3));
-  camera.position.copy(camT).add(camOff); camera.lookAt(camT);
+  if (ctrl.us) {
+    if (ST.camYaw === undefined) ST.camYaw = ST.yaw; let cd = ST.yaw - ST.camYaw; cd = Math.atan2(Math.sin(cd), Math.cos(cd)); ST.camYaw += cd * Math.min(1, dt * 3);
+    const fx = Math.sin(ST.camYaw), fz = Math.cos(ST.camYaw);
+    camT.lerp(R.root.position.clone().add(V3(fx * 6, -4, fz * 6)), Math.min(1, dt * 3));
+    camera.position.copy(camT).add(V3(-fx * camOff.z, camOff.y, -fz * camOff.z));
+  } else { ST.camYaw = Math.PI; camT.lerp(R.root.position.clone().add(V3(0, -4, -6)), Math.min(1, dt * 3)); camera.position.copy(camT).add(camOff); }
+  camera.lookAt(camT);
   sun.position.copy(camT).add(V3(-50, 80, 55)); sun.target.position.copy(camT);
   const edge = $('edge');
   if (tg) {
