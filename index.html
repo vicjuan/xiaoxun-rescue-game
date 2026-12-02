@@ -916,38 +916,41 @@ const MOM_PAD = V3(HG.x - 15, HG.floor, HG.z + 2);
 /* ---------- 場景二：50 台無人機大救援 ---------- */
 const M2 = { list: [], slots: [], saved: 0, momSaved: 0, momNext: 25, momJob: null, said: {}, half: false, cRope: null };
 const m2rnd = (() => { let a = 20261129; return () => { a = a + 0x6D2B79F5 | 0; let q = Math.imul(a ^ a >>> 15, 1 | a); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }; })();
-/* 被救援的無人機：照參考照片做成白色四軸空拍機（流線機身、細機臂、白色馬達、透明螺旋槳、黑色細腳架、紅綠航行燈） */
-const qWhite = std(0xf4f5f3, { roughness: 0.35, flatShading: false }), qWhite2 = std(0xe2e5e6, { roughness: 0.45, flatShading: false });
-const qBlack = std(0x1a1c1e, { roughness: 0.4, flatShading: false }), qGlass = new THREE.MeshBasicMaterial({ color: 0x2c5a7a });
-const qArm = new THREE.CylinderGeometry(0.045, 0.045, 1, 10), qMotor = new THREE.CylinderGeometry(0.1, 0.11, 0.18, 14), qCap = new THREE.CylinderGeometry(0.05, 0.08, 0.05, 12);
-const qBlade = new THREE.BoxGeometry(1.15, 0.012, 0.08), qDisc = new THREE.CircleGeometry(0.6, 28), qLeg = new THREE.CylinderGeometry(0.022, 0.022, 0.6, 6), qFoot = new THREE.SphereGeometry(0.045, 8, 6), qLed = new THREE.SphereGeometry(0.05, 8, 6), qCam = new THREE.SphereGeometry(0.11, 12, 8);
-const qDiscM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
-const MINI_VAR = [0];
-const qEye = new THREE.PlaneGeometry(0.21, 0.21);
-const qEyeTex = canvasTex(128, 128, g => { g.fillStyle = '#1b1d22'; g.beginPath(); g.ellipse(64, 66, 40, 52, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 44, 15, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(78, 86, 7, 0, Math.PI * 2); g.fill(); });
-const qHeartTex = canvasTex(128, 128, g => { g.fillStyle = '#ff4f8e'; g.beginPath(); g.moveTo(64, 112); g.bezierCurveTo(-6, 62, 22, 4, 64, 36); g.bezierCurveTo(106, 4, 134, 62, 64, 112); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(42, 42, 11, 7, -0.6, 0, Math.PI * 2); g.fill(); });
-const qEyeM = new THREE.MeshBasicMaterial({ map: qEyeTex, transparent: true, side: THREE.DoubleSide }), qHeartM = new THREE.MeshBasicMaterial({ map: qHeartTex, transparent: true, side: THREE.DoubleSide });
-function buildMini() {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const hull = new THREE.Mesh(S1, qWhite); hull.scale.set(0.36, 0.17, 0.72); hull.castShadow = true; body.add(hull);
-  const top = new THREE.Mesh(S1, qWhite2); top.scale.set(0.26, 0.12, 0.46); top.position.set(0, 0.1, -0.05); body.add(top);
-  const cam = new THREE.Mesh(qCam, qBlack); cam.position.set(0, -0.08, 0.66); body.add(cam);
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.05, 12), qGlass); lens.position.set(0, -0.08, 0.775); body.add(lens);
-  const navR = new THREE.MeshBasicMaterial({ color: 0x3a1515 }), navG = new THREE.MeshBasicMaterial({ color: 0x153a1f });
+/* 被救援的無人機：可愛造型（圓滾滾的粉彩機身、大眼睛、腮紅、小嘴巴、頭上的天線燈、圓圓的小腳） */
+const MINI_COLS = [0x9fe3d2, 0xffc3a8, 0xc9b8ff, 0xa8d8ff, 0xfff0a0, 0xffb8d2];
+const miniShell = MINI_COLS.map(c => std(c, { roughness: 0.4, flatShading: false }));
+const qWhite = std(0xffffff, { roughness: 0.35, flatShading: false }), qGrey = std(0x6b7178, { roughness: 0.5, flatShading: false });
+const qArm = new THREE.CylinderGeometry(0.075, 0.075, 1, 12), qDisc = new THREE.CircleGeometry(0.5, 28), qFace = new THREE.PlaneGeometry(1, 1);
+const qDiscM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+const faceTex = draw => canvasTex(128, 128, draw);
+const qEyeTex = faceTex(g => { g.fillStyle = '#1b1d22'; g.beginPath(); g.ellipse(64, 66, 40, 52, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 44, 15, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(78, 86, 7, 0, Math.PI * 2); g.fill(); });
+const qHeartTex = faceTex(g => { g.fillStyle = '#ff4f8e'; g.beginPath(); g.moveTo(64, 112); g.bezierCurveTo(-6, 62, 22, 4, 64, 36); g.bezierCurveTo(106, 4, 134, 62, 64, 112); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(42, 42, 11, 7, -0.6, 0, Math.PI * 2); g.fill(); });
+const qSadTex = faceTex(g => { g.strokeStyle = '#3a2a2a'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.arc(64, 98, 26, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); });
+const qSmileTex = faceTex(g => { g.fillStyle = '#5a2030'; g.beginPath(); g.moveTo(30, 48); g.quadraticCurveTo(64, 120, 98, 48); g.closePath(); g.fill(); g.fillStyle = '#ff7f9f'; g.beginPath(); g.ellipse(64, 80, 16, 10, 0, 0, Math.PI * 2); g.fill(); });
+const qCheekTex = faceTex(g => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 60); r.addColorStop(0, 'rgba(255,120,150,.9)'); r.addColorStop(1, 'rgba(255,120,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+const fm = t => new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+const qEyeM = fm(qEyeTex), qHeartM = fm(qHeartTex), qSadM = fm(qSadTex), qSmileM = fm(qSmileTex), qCheekM = fm(qCheekTex);
+const MINI_VAR = MINI_COLS;
+function buildMini(ci) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const shell = miniShell[ci % miniShell.length];
+  const hull = new THREE.Mesh(S1, shell); hull.scale.set(0.5, 0.42, 0.48); hull.castShadow = true; body.add(hull);
+  const belly = new THREE.Mesh(S1, qWhite); belly.scale.set(0.42, 0.2, 0.4); belly.position.y = -0.2; body.add(belly);
+  const stem = new THREE.Mesh(qArm, qGrey); stem.scale.set(0.35, 0.3, 0.35); stem.position.y = 0.52; body.add(stem);
+  const ballM = new THREE.MeshBasicMaterial({ color: 0x9aa0a6 }); const ball = new THREE.Mesh(S1, ballM); ball.scale.setScalar(0.09); ball.position.y = 0.7; body.add(ball);
+  const face = (m, x, y, z, w, ry, rx = 0) => { const p = new THREE.Mesh(qFace, m); p.scale.set(w, w, 1); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); body.add(p); return p; };
+  const eyes = [-1, 1].map(sx => face(qEyeM, sx * 0.15, 0.07, 0.462, 0.26, sx * 0.32, -0.12));
+  [-1, 1].forEach(sx => face(qCheekM, sx * 0.29, -0.07, 0.385, 0.2, sx * 0.62));
+  const mouth = face(qSadM, 0, -0.1, 0.468, 0.16, 0, 0.18);
   const rotors = [], discs = [];
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    const ex = sx * 0.92, ez = sz * 0.82, ey = 0.1, from = V3(sx * 0.18, 0, sz * 0.3), to = V3(ex, ey, ez);
-    const arm = new THREE.Mesh(qArm, qWhite); arm.position.copy(from).lerp(to, 0.5); arm.scale.y = from.distanceTo(to); arm.quaternion.setFromUnitVectors(V3(0, 1, 0), to.clone().sub(from).normalize()); arm.castShadow = true; body.add(arm);
-    const mo = new THREE.Mesh(qMotor, qWhite); mo.position.set(ex, ey + 0.05, ez); body.add(mo);
-    const cap = new THREE.Mesh(qCap, qWhite2); cap.position.set(ex, ey + 0.165, ez); body.add(cap);
-    const bl = new THREE.Mesh(qBlade, qWhite); bl.position.set(ex, ey + 0.2, ez); bl.rotation.y = sx * sz; body.add(bl); rotors.push(bl);
-    const d = new THREE.Mesh(qDisc, qDiscM); d.rotation.x = -Math.PI / 2; d.position.set(ex, ey + 0.21, ez); d.visible = false; body.add(d); discs.push(d);
-    const lg = new THREE.Mesh(qLeg, qBlack); lg.position.set(ex, ey - 0.33, ez); body.add(lg);
-    const ft = new THREE.Mesh(qFoot, qBlack); ft.position.set(ex, ey - 0.63, ez); body.add(ft);
-    const led = new THREE.Mesh(qLed, sx > 0 ? navG : navR); led.position.set(ex, ey - 0.06, ez + sz * 0.1); body.add(led);
+    const from = V3(sx * 0.3, 0.12, sz * 0.26), to = V3(sx * 0.78, 0.2, sz * 0.68);
+    const arm = new THREE.Mesh(qArm, qWhite); arm.position.copy(from).lerp(to, 0.5); arm.scale.y = from.distanceTo(to); arm.quaternion.setFromUnitVectors(V3(0, 1, 0), to.clone().sub(from).normalize()); body.add(arm);
+    const mo = new THREE.Mesh(S1, shell); mo.scale.set(0.15, 0.12, 0.15); mo.position.copy(to); body.add(mo);
+    const bl = new THREE.Mesh(S1, qWhite); bl.scale.set(0.46, 0.02, 0.09); bl.position.copy(to).add(V3(0, 0.12, 0)); bl.rotation.y = sx * sz; body.add(bl); rotors.push(bl);
+    const d = new THREE.Mesh(qDisc, qDiscM); d.rotation.x = -Math.PI / 2; d.position.copy(to).add(V3(0, 0.13, 0)); d.visible = false; body.add(d); discs.push(d);
   }
-  const eyes = [-1, 1].map(sx => { const e = new THREE.Mesh(qEye, qEyeM); e.position.set(sx * 0.12, 0.035, 0.676); e.rotation.set(-0.12, sx * 0.22, 0); body.add(e); return e; });
-  const eyeM = { color: { set(c) { eyes.forEach(e => { e.material = c === 0x44ff88 ? qHeartM : qEyeM; }); if (c === 0x44ff88) { navR.color.set(0xff2a2a); navG.color.set(0x2aff6a); } else if (c === 0xffe066) { navR.color.set(0xffe066); navG.color.set(0xffe066); } else { navR.color.set(0x3a1515); navG.color.set(0x153a1f); } } } };
+  for (const sx of [-1, 1]) { const ft = new THREE.Mesh(S1, qWhite); ft.scale.set(0.11, 0.08, 0.14); ft.position.set(sx * 0.2, -0.42, 0.04); body.add(ft); }
+  const eyeM = { color: { set(c) { const ok = c === 0x44ff88; eyes.forEach(e => { e.material = ok ? qHeartM : qEyeM; }); mouth.material = ok ? qSmileM : qSadM; ballM.color.set(ok ? 0xff6fa8 : c === 0xffe066 ? 0xffe066 : 0x9aa0a6); } } };
   root.scale.setScalar(1.7); scene.add(root); return { root, body, eyeM, rotors, discs, eyes };
 }
 const M2ICON = {};
@@ -968,13 +971,13 @@ function m2Build() {
   tries = 0; while (cnt('wind') < 16 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'wind', x, z }); }
   tries = 0; while (cnt('bat') < 18 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'bat', x, z }); }
   L.forEach((o, i) => {
-    Object.assign(o, buildMini());
+    Object.assign(o, buildMini(i));
     o.icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: M2ICON[o.type], transparent: true, depthWrite: false })); o.icon.scale.setScalar(2.6); scene.add(o.icon);
-    o.home = V3(o.x, o.tree ? o.tree.top().y - 0.1 : terrainH(o.x, o.z) + (o.type === 'crash' ? 0.55 : o.type === 'wind' ? 0.45 : 0.92), o.z);
+    o.home = V3(o.x, o.tree ? o.tree.top().y - 0.1 : terrainH(o.x, o.z) + (o.type === 'crash' ? 0.6 : o.type === 'wind' ? 0.8 : 0.85), o.z);
     o.yaw = m2rnd() * 6.28; o.tilt = o.type === 'crash' ? [0.7, -0.6][i % 2] : 0; o.puffT = m2rnd() * 2;
   });
   M2.list = L;
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = HG.x - 9.5 + c * 3.1, z = HG.z - 7.3 + r * 3.4; M2.slots.push(V3(x, HG.floor + 0.66, z)); }
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = HG.x - 9.5 + c * 3.1, z = HG.z - 7.3 + r * 3.4; M2.slots.push(V3(x, HG.floor + 0.6, z)); }
   M2.cRope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), new THREE.MeshBasicMaterial({ color: 0xffe066 })); M2.cRope.visible = false; scene.add(M2.cRope);
 }
 m2Build();
@@ -983,7 +986,7 @@ function m2Pose(o) {
   if (o.type === 'crash') { o.body.rotation.set(o.tilt * 0.5, 0, o.tilt); o.rotors[1].visible = false; }
   if (o.type === 'wind' && !o.tree) o.body.rotation.z = Math.PI;
   if (o.type === 'wind' && o.tree) o.body.rotation.set(0.5, 0, -0.4);
-  o.eyeM.color.set(0x441515); o.eyes.forEach(e => { e.scale.set(1, 1, 1); }); o.discs.forEach(d => { d.visible = false; }); o.icon.position.copy(o.home).add(V3(0, 2.6, 0));
+  o.eyeM.color.set(0x441515); o.eyes.forEach(e => { e.scale.set(0.26, 0.26, 1); }); o.discs.forEach(d => { d.visible = false; }); o.icon.position.copy(o.home).add(V3(0, 2.6, 0));
 }
 function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0;
@@ -1036,7 +1039,7 @@ function m2Step(dt, t) {
   }
   for (const o of M2.list) {
     if (o.state === 'wait') {
-      const bl = ((t + o.x * 0.37) % 4.3) < 0.14; o.eyes.forEach(e => { e.scale.set(1, bl ? 0.12 : 1, 1); });
+      const bl = ((t + o.x * 0.37) % 4.3) < 0.14; o.eyes.forEach(e => { e.scale.set(0.26, bl ? 0.03 : 0.26, 1); });
       o.icon.position.y = o.home.y + 2.6 + Math.sin(t * 3 + o.x) * 0.25;
       if (o.type === 'bat') o.icon.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(t * 4 + o.z));
       if (o.type === 'crash' && hdist(o.home, camT) < 70 && t > o.puffT) { o.puffT = t + 0.8; puff(o.home.clone().add(V3(0, 0.4, 0)), 0x5a5a5a, 2.4, 0.7, 0.55, V3(0.3, 1.4, 0)); }
@@ -1053,7 +1056,7 @@ function m2Step(dt, t) {
       o.root.position.copy(A).lerp(B, e); o.root.position.y += arc;
       o.body.rotation.set(0, 0, 0); o.root.rotation.y = Math.atan2(B.x - A.x, B.z - A.z) || 0; o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(d => { d.visible = u < 0.97; });
       if (u >= 1) { o.state = 'parked'; o.root.rotation.y = 0; o.discs.forEach(d => { d.visible = false; }); }
-    } else if (o.state === 'parked') { const hp = 1 + 0.12 * Math.sin(t * 5 + o.x); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
+    } else if (o.state === 'parked') { const hp = 0.26 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
   if (M2.saved >= 50 && !ST.done) {
     ST.done = true; say(43); const sec = Math.round(ST.time), st = sec < 600 ? 3 : sec < 900 ? 2 : 1;
