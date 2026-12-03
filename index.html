@@ -1065,10 +1065,20 @@ function m2Mom(mp, dt) {
   if (hdist(M.root.position, door) < 3.5) { m2Save(J.o, 'mom'); M2.momSaved++; say(42); M2.momJob = null; }
   return door;
 }
+/* 媽媽進出大機庫要走大門：只有要回自己的停機坪、或從停機坪出發時才繞門口；用狀態記住現在在走哪一段，才不會在門口來回晃 */
+let momGate = null;
 function momRoute(mp) {
-  const m = M.root.position, mIn = inHangar(m.x, m.z, -1), tIn = inHangar(mp.x, mp.z, -1), door = V3(MOM_PAD.x, HG.floor + 4.6, HG.z + HG.hd + 5);
-  if (mIn && !tIn) return V3(MOM_PAD.x, HG.floor + 4.6, HG.z + HG.hd + 7);
-  if (!mIn && tIn && hdist(m, door) > 3) return door;
+  const m = M.root.position, toPad = hdist(mp, MOM_PAD) < 2.5, inside = inHangar(m.x, m.z, 0) && m.y < HG.floor + archH(m.x) - 0.5;
+  const doorIn = V3(MOM_PAD.x, HG.floor + 4.6, HG.z + HG.hd + 5), doorOut = V3(MOM_PAD.x, HG.floor + 4.6, HG.z + HG.hd + 8);
+  if (momGate === 'out') { if (!inside && m.z > HG.z + HG.hd + 2) momGate = null; else return toPad ? mp : doorOut; }
+  if (toPad) {
+    if (momGate === 'in2' || inside) { momGate = 'in2'; return mp; }
+    momGate = 'in'; if (hdist(m, doorIn) < 2.5 && Math.abs(m.y - doorIn.y) < 2.5) { momGate = 'in2'; return mp; } return doorIn;
+  }
+  if (inside) { momGate = 'out'; return doorOut; }
+  momGate = null;
+  /* 跟著小巡時，若跟隨點落在機庫裡，就改成飛在屋頂上方等，不穿牆、不進進出出 */
+  if (inHangar(mp.x, mp.z, -2)) { const top = HG.floor + archH(mp.x) + 3; if (mp.y < top) return V3(mp.x, top, mp.z); }
   return mp;
 }
 function m2Step(dt, t) {
