@@ -387,6 +387,7 @@ const STAR_XZ = [[-112, -40], [-100, -88], [-28, -112], [24, -104], [72, -82], [
   for (let i = 0; i < 1600 && list.length < 460; i++) {
     const x = -168 + rnd() * 336, z = -168 + rnd() * 252;
     if (x > -62 && x < 62 && z > -72 && z < 46) continue;
+    if (x > 8 && x < 66 && z < 74) continue;   // 巡巡媽媽大機庫門口留一片空地，飛進門時看得到
     if (Math.abs(x - riverX(z)) < riverW(z) / 2 + 4 || z > 82 || terrainH(x, z) > 24) continue;
     if (clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) continue;
     list.push([x, z, 4 + rnd() * 4.5]);
@@ -997,7 +998,7 @@ const M2ICON = {};
 }
 function m2Build() {
   const L = [], far = (x, z) => L.every(p => Math.hypot(p.x - x, p.z - z) > 9);
-  const ok = (x, z) => terrainH(x, z) > WATER_Y + 0.5 && !overRiver(x, z) && !overPond(x, z) && hdist(V3(x, 0, z), DOCK) > 22 && Math.abs(x) < 116 && z > -116 && z < 80;
+  const ok = (x, z) => terrainH(x, z) > WATER_Y + 0.5 && !overRiver(x, z) && !overPond(x, z) && hdist(V3(x, 0, z), DOCK) > 22 && !inHangar(x, z, -8) && Math.abs(x) < 116 && z > -116 && z < 80;
   const cnt = ty => L.filter(o => o.type === ty).length;
   let tries = 0;
   while (cnt('crash') < 16 && tries++ < 9000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (!ok(x, z) || !far(x, z)) continue; if (terrainH(x, z) < (tries < 6000 ? 4.5 : 2.2)) continue; L.push({ type: 'crash', x, z }); }
