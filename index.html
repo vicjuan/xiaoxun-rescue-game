@@ -101,7 +101,7 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .scenes{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;max-width:720px}
 .scene{flex:1 1 240px;max-width:330px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:16px 18px;border-radius:18px;border:3px solid rgba(255,255,255,.75);cursor:pointer;font:500 14px/1.45 var(--body);color:#1b2a24}
 .scene b{font:700 15px var(--body);opacity:.75}.scene span{font:700 clamp(20px,4.6vw,26px)/1.2 var(--display)}.scene small{font-size:13px;opacity:.85}
-.scene.s1{background:#ffc93c}.scene.s2{background:#7fd6c8}
+.scene.s1{background:#ffc93c}.scene.s2{background:#7fd6c8}.scene.l1{background:#9fd98a}.scene.l2{background:#f3cf8f}
 .scene:focus-visible{outline:3px solid #fff;outline-offset:3px}.scene:active{transform:scale(.97)}
 @media (max-width:600px){#start .help{display:none}#start{gap:8px}.scene{padding:12px 14px}}
 .big.ghost{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
@@ -212,10 +212,14 @@ body.us .say{bottom:clamp(150px,33%,240px)}
     </div>
     <div class="overlay" id="start">
       <h2>小巡救援任務</h2>
-      <p>選一個場景開始：</p>
+      <p id="startQ">選一個場景開始：</p>
       <div class="scenes">
         <button class="scene s1" id="go1" type="button"><b>場景一</b><span>七關救援任務</span><small>森林火災、淹水、大風、土石流、地震、村莊和湖、農場和海邊</small></button>
         <button class="scene s2" id="go2" type="button"><b>場景二</b><span>50 台無人機大救援</span><small>有的沒電、有的撞山摔落、有的被強風吹落，把它們全部救回機庫</small></button>
+      </div>
+      <div class="scenes" id="landPick" style="display:none">
+        <button class="scene l1" id="land1" type="button"><b>地方一</b><span>山裡</span><small>綠色的山谷、森林、小河和雪山</small></button>
+        <button class="scene l2" id="land2" type="button"><b>地方二</b><span>沙漠</span><small>金黃色的沙丘、仙人掌、綠洲和紅色岩山</small></button>
       </div>
       <p class="help"><b>美國手搖桿</b>：左搖桿上下＝上升／下降、左右＝左轉／右轉（W／S、A／D 鍵）；右搖桿＝前後左右移動（方向鍵）· 右上角可以換成「簡單」單搖桿<br><b>起飛／降落</b>：綠色按鈕（T 鍵），左搖桿往上推也會起飛 · <b>高度</b>：左邊的高度尺 · <b>快慢</b>：上方的滑桿（G 鍵）<br><b>吊籃</b>：橘色按鈕（E 鍵）· <b>灑水／充電</b>：按住藍色按鈕（空白鍵）</p>
     </div>
@@ -300,10 +304,13 @@ const sun = new THREE.DirectionalLight(0xfff5e6, 0.85); sun.position.set(-50, 80
 sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 260 });
 sun.target.position.set(0, 0, -10); scene.add(sun, sun.target);
 
+/* mountains or desert: both looks are made here, setLand() switches between them */
+const LAND = { desert: false };
 /* terrain + water + mountains */
 {
   const SIZE = 340, SEG = 170, g = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  LAND.desertCol = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), y = terrainH(x, z); p.setY(i, y);
     const d = Math.abs(x - riverX(z)), w = riverW(z) / 2;
@@ -316,9 +323,20 @@ sun.target.position.set(0, 0, -10); scene.add(sun, sun.target);
     if (y > 27) c.lerp(C(238, 242, 244), sm(27, 31, y));
     if (z > 78 && y < 2.6) c.lerp(C(226, 204, 152), sm(78, 90, z));
     col.set([c.r, c.g, c.b], i * 3);
+    // the same ground as a desert: sand dunes, a green oasis edge by the water, red rock up high, no snow
+    let s = C(232, 200, 140).lerp(C(214, 172, 110), 0.5 + 0.5 * Math.sin(x * 0.18 + z * 0.09) * Math.sin(x * 0.05 - z * 0.13));
+    if (d < w + 3.5) s.lerp(C(128, 152, 74), sm(w + 3.5, w + 1, d));
+    if (d < w) s = C(150, 122, 80);
+    for (const P of PONDS) { const q = Math.hypot(x - P.x, z - P.z); if (q < P.r + 3.5) s.lerp(C(128, 152, 74), sm(P.r + 3.5, P.r + 1, q)); if (q < P.r && !(P.island && q < P.island)) s = C(150, 122, 80); }
+    if (y > 9) s.lerp(C(196, 124, 78), sm(9, 20, y));
+    if (y > 27) s.lerp(C(170, 96, 62), sm(27, 31, y));
+    if (z > 78 && y < 2.6) s.lerp(C(240, 220, 170), sm(78, 90, z));
+    LAND.desertCol.set([s.r, s.g, s.b], i * 3);
   }
+  LAND.hillCol = col.slice();
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 })); m.receiveShadow = true; scene.add(m);
+  LAND.terrain = m;
 }
 const waterTex = (() => {
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
@@ -342,7 +360,7 @@ for (const P of PONDS) {
   const m = new THREE.Mesh(g, waterMat); m.receiveShadow = true; scene.add(m);
 }
 {
-  const a1 = std(0x9a8aa6), a2 = std(0x7e7a98);
+  const a1 = std(0x9a8aa6), a2 = std(0x7e7a98); LAND.far = [a1, a2];
   for (let i = 0; i < 26; i++) { const a = -Math.PI * 0.95 + i / 25 * Math.PI * 0.9, r = 210 + rnd() * 50; const m = new THREE.Mesh(new THREE.ConeGeometry(30 + rnd() * 30, 40 + rnd() * 50, 5 + Math.floor(rnd() * 3)), i % 2 ? a1 : a2); m.position.set(Math.cos(a) * r, 10, Math.sin(a) * r - 30); m.rotation.y = rnd() * 3; scene.add(m); }
 }
 
@@ -394,7 +412,21 @@ const STAR_XZ = [[-112, -40], [-100, -88], [-28, -112], [24, -104], [72, -82], [
   }
   const im = new THREE.InstancedMesh(ICO, std(0x2f7a50), list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
   list.forEach(([x, z, s], i) => { q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, 0)); m4.compose(V3(x, terrainH(x, z) + s * 0.6, z), q, V3(s, s * 0.9, s)); im.setMatrixAt(i, m4); });
-  scene.add(im);
+  scene.add(im); LAND.forest = im;
+  // desert: cacti (a trunk and two arms) where the forest would be, and round sand-coloured rocks
+  const few = list.filter((_, i) => i % 3 === 0), cac = std(0x4f8a3c), rock = std(0xc89a62);
+  const trunkG = new THREE.CylinderGeometry(0.55, 0.65, 1, 7), armG = new THREE.CylinderGeometry(0.38, 0.42, 1, 6);
+  const cT = new THREE.InstancedMesh(trunkG, cac, few.length), cA = new THREE.InstancedMesh(armG, cac, few.length * 2), rk = new THREE.InstancedMesh(ICO, rock, few.length);
+  const one = new THREE.Quaternion();
+  few.forEach(([x, z, s], i) => {
+    const h = 2.4 + s * 0.55, y0 = terrainH(x, z), a = rnd() * 6.28, ca = Math.cos(a), sa = Math.sin(a);
+    m4.compose(V3(x, y0 + h / 2, z), one, V3(1, h, 1)); cT.setMatrixAt(i, m4);
+    for (const [k, side, hh] of [[0, 1, 0.55], [1, -1, 0.4]]) { m4.compose(V3(x + ca * side * 0.9, y0 + h * hh + 0.7, z + sa * side * 0.9), one, V3(1, h * 0.35, 1)); cA.setMatrixAt(i * 2 + k, m4); }
+    const rx = x + 3 + rnd() * 3, rz = z - 2 + rnd() * 4, rs = 0.8 + rnd() * 1.4; q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, 0));
+    m4.compose(V3(rx, terrainH(rx, rz) + rs * 0.3, rz), q, V3(rs * 1.3, rs * 0.7, rs)); rk.setMatrixAt(i, m4);
+  });
+  for (const o of [cT, cA, rk]) { o.castShadow = true; o.visible = false; scene.add(o); }
+  LAND.cacti = [cT, cA, rk];
 }
 const MT = V3(12.5, terrainH(12.5, -15), -15), BRANCH = V3(8.6, MT.y + 6.1, -15);
 {
@@ -403,6 +435,19 @@ const MT = V3(12.5, terrainH(12.5, -15), -15), BRANCH = V3(8.6, MT.y + 6.1, -15)
   const br = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 4.4, 6), TRUNK); br.rotation.z = Math.PI / 2 - 0.12; br.position.set(-2, 6, 0); g.add(br);
   for (const [ox, oy, oz, r, m] of [[0.4, 9.4, 0, 3.0, 1], [-1.2, 8.6, 0.8, 2.1, 0], [1.6, 8.8, -0.6, 2.2, 1], [0.2, 10.8, 0.2, 2.1, 0]]) { const c = new THREE.Mesh(ICO, m ? LEAF : LEAF2); c.position.set(ox, oy, oz); c.scale.setScalar(r); c.castShadow = true; g.add(c); }
   g.position.copy(MT).add(V3(0, -0.2, 0)); scene.add(g);
+}
+
+function setLand(desert) {
+  LAND.desert = desert;
+  const g = LAND.terrain.geometry; g.attributes.color.array.set(desert ? LAND.desertCol : LAND.hillCol); g.attributes.color.needsUpdate = true;
+  skyMat.uniforms.top.value = desert ? C(84, 156, 222) : C(104, 186, 226);
+  skyMat.uniforms.bot.value = desert ? C(250, 228, 186) : C(226, 244, 228);
+  scene.fog.color.setHex(desert ? 0xf6e2bc : 0xe2f4e4);
+  hemi.groundColor.setHex(desert ? 0xb08a5a : 0x5a7a4a);
+  sun.intensity = desert ? 0.98 : 0.85;
+  LAND.far[0].color.setHex(desert ? 0xd08a5c : 0x9a8aa6); LAND.far[1].color.setHex(desert ? 0xb46a44 : 0x7e7a98);
+  LEAF.color.setHex(desert ? 0x5f9a3e : 0x3a9252); LEAF2.color.setHex(desert ? 0x3f7a30 : 0x22683e);
+  LAND.forest.visible = !desert; LAND.cacti.forEach(o => { o.visible = desert; });
 }
 
 /* ---------- places & props ---------- */
@@ -1606,9 +1651,14 @@ function step(dt) {
 function ropeTo(a, b) { mRope.visible = true; mRope.position.copy(a).lerp(b, 0.5); mRope.scale.set(1, Math.max(0.01, a.distanceTo(b)), 1); mRope.lookAt(b); mRope.rotateX(Math.PI / 2); }
 
 async function startMode(m) { $('start').style.display = 'none'; ST.mode = m; resetWorld(); ST.playing = true; if (m === 1) startStage(0); else startM2(); later(m === 1 ? 6 : 11, () => { if (!ST.flying) say(21); }); await initAudio(); }
-$('go1').addEventListener('click', () => startMode(1)); $('go2').addEventListener('click', () => startMode(2));
+let pendingMode = 1;
+const pickScene = m => { pendingMode = m; document.querySelector('#start .scenes').style.display = 'none'; $('landPick').style.display = 'flex'; $('startQ').textContent = '要在哪裡飛？'; try { $('land' + (LAND.desert ? 2 : 1)).focus({ preventScroll: true }); } catch (e) {} };
+const showScenePick = () => { document.querySelector('#start .scenes').style.display = 'flex'; $('landPick').style.display = 'none'; $('startQ').textContent = '選一個場景開始：'; };
+$('go1').addEventListener('click', () => pickScene(1)); $('go2').addEventListener('click', () => pickScene(2));
+$('land1').addEventListener('click', () => { setLand(false); startMode(pendingMode); });
+$('land2').addEventListener('click', () => { setLand(true); startMode(pendingMode); });
 $('again').addEventListener('click', () => startMode(ST.mode));
-$('menu').addEventListener('click', () => { ST.playing = false; ST.mode = 1; resetWorld(); $('start').style.display = 'flex'; });
+$('menu').addEventListener('click', () => { ST.playing = false; ST.mode = 1; resetWorld(); showScenePick(); $('start').style.display = 'flex'; });
 $('mapBtn').addEventListener('click', () => { $('mapOv').style.display = 'flex'; });
 $('mapOv').addEventListener('click', () => { $('mapOv').style.display = 'none'; });
 window.addEventListener('keydown', e => { if (e.code === 'KeyM' && ST.mode === 2 && ST.playing) $('mapOv').style.display = $('mapOv').style.display === 'flex' ? 'none' : 'flex'; });
