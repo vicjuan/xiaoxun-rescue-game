@@ -1079,7 +1079,7 @@ function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0; M2.day = 1; M2.sea = null; M2.playT = 0;
   M2.list.forEach(o => { o.state = 'wait'; o.prog = 0; o.anim = 0; o.rotors.forEach(b => { b.visible = true; }); m2Pose(o); o.root.visible = ST.mode === 2; o.found = hdist(o.home, DOCK) < 70; o.icon.visible = ST.mode === 2 && o.found; });
   M2.cRope.visible = false;
-  M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0;
+  M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0; M2.shake = null;
   M2.momBat = 100; M2.momState = 'ok'; M2.momDownP = null; M2.saidAt = -99;
   if (typeof XI !== 'undefined') xiangReset();
 }
@@ -1095,7 +1095,7 @@ function m2Save(o, how) {
 }
 function m2Hook() {
   const near = (p, r) => hdist(pos, p) < r;
-  if (ST.carry === 'drone') { if (near(DOCK, 9) || inHangar(pos.x, pos.z, -3)) { const o = M2.carried; ST.carry = null; M2.carried = null; o.body.rotation.set(0, 0, 0); m2Save(o, o.type); } else say(17); return; }
+  if (ST.carry === 'drone') { if (M2.shake) return; if (near(DOCK, 9) || inHangar(pos.x, pos.z, -3)) M2.shake = { o: M2.carried, t: 0, heart: false }; else say(17); return; }   // 到了大機庫：先握握手，再放它進去
   const o = m2Nearest(pos); if (!o || !near(o.root.position, 6)) { say(17); return; }
   ST.carry = 'drone'; M2.carried = o; o.state = 'carried'; o.icon.visible = false; o.setFace('open'); if (M2.momJob && M2.momJob.o === o) M2.momJob = null;
 }
@@ -1261,6 +1261,30 @@ function xiangStep(dt, t) {
     }
   }
 }
+/* 握握手：把無人機載到巡巡媽媽的大機庫時，小巡肚子下面伸出一隻小爪子，無人機也舉起小手，握在一起搖一搖，收回去以後才放它進機庫 */
+const HS = (() => {
+  const seg = mat => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1, 8), mat); c.visible = false; scene.add(c); return c; };
+  const armM = std(0x8d99a6, { flatShading: false }), handM = std(0xffd34d, { flatShading: false }), mini = std(0xffffff, { flatShading: false });
+  const claw = new THREE.Group(); claw.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), handM));
+  for (const a of [-0.5, 0, 0.5]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.12), armM); f.position.set(Math.sin(a) * 0.22, -0.3, Math.cos(a) * 0.08); f.rotation.z = -a * 0.6; claw.add(f); }
+  claw.visible = false; scene.add(claw);
+  const paw = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mini); paw.visible = false; scene.add(paw);
+  return { arm: seg(armM), little: seg(mini), claw, paw };
+})();
+function hsPut(m, a, b) { m.visible = true; m.position.copy(a).lerp(b, 0.5); m.scale.set(1, Math.max(0.01, a.distanceTo(b)), 1); m.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize()); }
+function handshake(dt) {
+  const J = M2.shake; HS.arm.visible = HS.little.visible = HS.claw.visible = HS.paw.visible = false;
+  if (!J || ST.mode !== 2) return;
+  J.t += dt;
+  if (J.o.state !== 'carried') { M2.shake = null; return; }
+  if (J.t > 1.7) { M2.shake = null; ST.carry = null; M2.carried = null; J.o.body.rotation.set(0, 0, 0); m2Save(J.o, J.o.type); return; }
+  const k = sm(0, 0.35, J.t) * (1 - sm(1.35, 1.7, J.t)), wob = J.t > 0.35 && J.t < 1.35 ? Math.sin((J.t - 0.35) * 22) * 0.32 : 0;
+  const B = R.root.position.clone().add(V3(0.5, -0.9, 0)), S = J.o.root.position.clone().add(V3(1.0, 0.5, 0));
+  const H = B.clone().lerp(S, 0.5).add(V3(1.5, wob, 0));
+  const cEnd = B.clone().lerp(H, k), pEnd = S.clone().lerp(H, k);
+  if (k > 0.02) { hsPut(HS.arm, B, cEnd); hsPut(HS.little, S, pEnd); HS.claw.visible = HS.paw.visible = true; HS.claw.position.copy(cEnd); HS.paw.position.copy(pEnd).add(V3(0, -0.15, 0)); }
+  if (!J.heart && J.t > 0.8) { J.heart = true; heartAt(H.clone().add(V3(0, 1.2, 0))); }
+}
 function m2Power(dt) {
   const day1 = M2.day === 1 && !ST.done && ST.playing;
   if (day1) {
@@ -1300,6 +1324,7 @@ function m2Power(dt) {
 }
 function m2Step(dt, t) {
   M2.charging = false; M2.cRope.visible = false;
+  handshake(dt);
   if (ST.mode !== 2) return;
   m2Power(dt);
   const tgtBat = m2Nearest(pos, q => q.type === 'bat');
