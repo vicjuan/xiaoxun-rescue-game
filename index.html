@@ -49,6 +49,7 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .meters{display:flex;gap:8px;align-items:center;background:rgba(16,36,40,.82);border-radius:12px;padding:6px 10px;font-size:13px;font-variant-numeric:tabular-nums}
 .bar{width:clamp(60px,14vw,110px);height:9px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}
 .bar i{display:block;height:100%;width:100%;background:var(--water)}
+.batBox{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.batBox .bl{font-size:11px;opacity:.85}.bar.sm{width:clamp(28px,6vw,52px)}.batBox .sig{font-size:11px;letter-spacing:-1px;color:#7fdc9a;margin-left:2px}
 .say{position:absolute;left:50%;transform:translateX(-50%);bottom:clamp(120px,26%,170px);max-width:min(88%,560px);background:#ffffff;color:#173840;border-radius:16px;padding:8px 14px;font-family:var(--display);font-weight:700;font-size:clamp(14px,2.8vw,19px);text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3);opacity:0;transition:opacity .25s;pointer-events:none}
 .say b{color:#2f8f83}
 .edge{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;display:none}
@@ -161,7 +162,7 @@ body.us .say{bottom:clamp(150px,33%,240px)}
       <button class="mini" id="ctrlBtn" type="button"><span class="lg">搖桿：</span><span id="ctrlTxt">美國手</span></button>
       <button class="mini" id="mapBtn" type="button" hidden>地圖</button>
       <button class="mini" id="voiceBtn" type="button" aria-pressed="true">聲音：開</button>
-      <div class="meters"><span class="tankBox">水箱 <span class="bar"><i id="tank"></i></span></span> <span id="clock">0:00</span> <span class="starN">★ <b id="starN">0</b>/12</span></div>
+      <div class="meters"><span class="tankBox">水箱 <span class="bar"><i id="tank"></i></span></span><span class="batBox" id="batBox" style="display:none"><span class="bl">小巡</span><span class="bar sm"><i id="batX"></i></span><span class="bl">媽媽</span><span class="bar sm"><i id="batM"></i></span><span class="bl">小翔</span><span class="bar sm"><i id="batF"></i></span><span class="sig" id="sig" title="信號">▂▄▆█</span></span> <span id="clock">0:00</span> <span class="starN">★ <b id="starN">0</b>/12</span></div>
     </div>
     <div class="say" id="say"></div>
     <div class="title" id="title"><b id="titleB"></b><span id="titleS"></span></div>
@@ -791,7 +792,7 @@ function resetWorld() {
   dome.visible = false; hearts.forEach(h => scene.remove(h.s)); hearts.length = 0;
   SMOKE.forEach(o => { o.on = false; o.s.visible = false; }); dropS.forEach((d, k) => { d.on = false; dropPos[k * 3 + 1] = -999; });
   $('end').style.display = 'none'; timers.length = 0;
-  m2Reset(); $('mapBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; $('mapOv').style.display = 'none';
+  m2Reset(); $('mapBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; $('spray').classList.remove('charge'); document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; $('batBox').style.display = ST.mode === 2 ? '' : 'none'; $('mapOv').style.display = 'none';
   FARM_FIRES.forEach(f => { f.hp = 0; f.g.visible = false; }); ST.side = { kite: false, dog: false }; ST.starN = 0; ST.edgeUntil = 0; ST.edgeSaid = -99;
   STARS.forEach(o => { o.got = false; o.g.visible = true; }); $('starN').textContent = 0; boat2.position.copy(BOAT2_START); boat2.rotation.set(0, -2.2, 0);
 }
@@ -806,6 +807,10 @@ function say(i) {
   if (i < 0) return;
   $('say').innerHTML = '<b>巡巡媽媽：</b>' + LINES[i]; $('say').style.opacity = 1; sayTimer = 4.5;
   if (voiceOn && actx && vbufs[i]) { if (curSrc) try { curSrc.stop(); } catch (e) {} const s = actx.createBufferSource(); s.buffer = vbufs[i]; s.connect(actx.destination); s.start(); curSrc = s; }
+}
+function sayText(who, text) {
+  $('say').innerHTML = `<b>${who}：</b>${text}`; $('say').style.opacity = 1; sayTimer = 4.5;
+  if (curSrc) try { curSrc.stop(); } catch (e) {}
 }
 $('voiceBtn').addEventListener('click', () => { voiceOn = !voiceOn; $('voiceBtn').textContent = '聲音：' + (voiceOn ? '開' : '關'); $('voiceBtn').setAttribute('aria-pressed', voiceOn); if (voiceOn) initAudio(); });
 
@@ -846,6 +851,7 @@ function overWater() { return overRiver(pos.x, pos.z) || overPond(pos.x, pos.z) 
 function flyUI() { const b = $('fly'); b.textContent = ST.flying ? '降落' : '起飛'; b.classList.toggle('land', ST.flying); }
 function toggleFly() {
   if (!ST.playing || ST.done || ST.ev.docked) return;
+  if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.bat < 30) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('巡巡媽媽', `小巡還在充電（${Math.floor(M2.bat)}%），充到 30% 以上才能起飛喔。`); } return; }
   if (!ST.flying) { ST.flying = true; ST.altT = Math.max(ST.altT, 6); }
   else { if (overWater()) { say(24); return; } ST.flying = false; }
   flyUI();
@@ -1026,16 +1032,20 @@ function m2Pose(o) {
 }
 function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0; M2.day = 1; M2.sea = null; M2.playT = 0;
-  M2.list.forEach(o => { o.state = 'wait'; o.prog = 0; o.anim = 0; o.rotors.forEach(b => { b.visible = true; }); m2Pose(o); o.root.visible = ST.mode === 2; o.icon.visible = ST.mode === 2; });
+  M2.list.forEach(o => { o.state = 'wait'; o.prog = 0; o.anim = 0; o.rotors.forEach(b => { b.visible = true; }); m2Pose(o); o.root.visible = ST.mode === 2; o.found = hdist(o.home, DOCK) < 70; o.icon.visible = ST.mode === 2 && o.found; });
   M2.cRope.visible = false;
+  M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0;
+  M2.momBat = 100; M2.momState = 'ok'; M2.momDownP = null; M2.saidAt = -99;
+  if (typeof XI !== 'undefined') xiangReset();
 }
 const m2Waiting = () => M2.list.filter(o => o.state === 'wait');
-function m2Nearest(p, filt) { let b = null, bd = 1e9; for (const o of M2.list) { if (o.state !== 'wait' || (filt && !filt(o))) continue; const d = hdist(p, o.root.position); if (d < bd) { bd = d; b = o; } } return b; }
+function m2Nearest(p, filt) { let b = null, bd = 1e9; for (const o of M2.list) { if (o.state !== 'wait' || !o.found || (filt && !filt(o))) continue; const d = hdist(p, o.root.position); if (d < bd) { bd = d; b = o; } } return b; }
 function m2Target() { if (M2.day === 2) return M2.sea === 'go' ? SEA.clone() : null; if (ST.carry === 'drone') return V3(HG.x, HG.floor, HG.z + 6); const o = m2Nearest(pos, q => q !== (M2.momJob && M2.momJob.o)) || m2Nearest(pos); return o ? o.root.position.clone() : null; }
 function m2Save(o, how) {
   o.state = 'home'; o.anim = 0; o.entry = null; o.icon.visible = false; o.from = o.root.position.clone(); o.slot = M2.slots[M2.slotN++ % 50].clone(); o.eyeM.color.set(0x44ff88); o.rotors.forEach(b => { b.visible = true; });
   M2.saved++; heartAt(o.root.position.clone().add(V3(0, 3, 0)));
-  if (how !== 'mom') say(how === 'bat' ? 39 : how === 'wind' ? 41 : 40);
+  if (how === 'xiang') sayText('小翔', '我也救回一台了！');
+  else if (how !== 'mom') say(how === 'bat' ? 39 : how === 'wind' ? 41 : 40);
   if (M2.saved === 25 && !M2.half) { M2.half = true; later(2.6, () => say(44)); }
 }
 function m2Hook() {
@@ -1046,15 +1056,27 @@ function m2Hook() {
 }
 function m2Hint() {
   if (M2.day === 2) return M2.sea === 'night' ? '晚上了，大家在大機庫裡睡覺…' : M2.sea === 'ready' ? '按「起飛」，修好的無人機會跟著小巡一起出發' : M2.sea === 'go' ? '帶大家飛到海邊的綠色圓圈' : '在海上和大家一起飛吧！';
+  if (M2.rth) return '電快沒了，小巡正在自動飛回家充電…';
+  if (!ST.flying && hdist(pos, DOCK) < 3.5 && M2.bat < 99.5) return `小巡充電中 ${Math.floor(M2.bat)}%，充到 30% 以上就能再起飛`;
+  if (M2.momState === 'down' || XI.state === 'down') { const who = M2.momState === 'down' ? '媽媽' : '小翔'; return `${who}沒電了！飛到${who}旁邊，按住綠色的「充電」分電給${who}`; }
   if (ST.carry === 'drone') return hdist(pos, DOCK) < 9 || inHangar(pos.x, pos.z, -3) ? '到家了，按「吊籃」放下來' : '載著無人機，飛回媽媽的大機庫';
-  const o = m2Nearest(pos); if (!o) return '全部救回來了！';
+  const o = m2Nearest(pos); if (!o) return m2Waiting().length ? '小翔正在天上找無人機，跟著它飛，找到的會出現在地圖上' : '全部救回來了！';
   return (o.type === 'bat' ? '沒電在睡覺的無人機' : o.type === 'crash' ? '撞山摔壞、在哭的無人機' : '被強風吹落、在哭的無人機') + ' · 用「吊籃」載回媽媽的大機庫';
 }
 function m2Mom(mp, dt) {
   if (ST.mode !== 2) return mp;
   if (ST.done) return MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0));
   M2.momNext -= dt;
-  if (!M2.momJob && M2.momNext <= 0 && ST.playing) { const o = m2Nearest(M.root.position); if (o) M2.momJob = { o, phase: 'go' }; M2.momNext = 32; }
+  if (M2.momState === 'down') return M2.momDownP.clone();
+  if (M2.momState === 'home') return MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0));
+  if (M2.momBat < 14 && !M2.momJob && M2.day === 1) {
+    const p = M.root.position, gy = terrainH(p.x, p.z);
+    if (gy > WATER_Y + 0.3 && !inHangar(p.x, p.z, -3) && !overPond(p.x, p.z) && !overRiver(p.x, p.z)) {
+      M2.momState = 'down'; M2.momDownP = V3(p.x, gy + 2.75 * 1.45 + 0.1, p.z);
+      sayText('巡巡媽媽', '我沒電了，先降落在這裡。小巡，飛到我旁邊按住「充電」，分一點電給我！'); return M2.momDownP.clone();
+    }
+  }
+  if (!M2.momJob && M2.momNext <= 0 && ST.playing && M2.momBat > 40) { const o = m2Nearest(M.root.position); if (o) M2.momJob = { o, phase: 'go' }; M2.momNext = 32; }
   const J = M2.momJob; if (!J) return mp;
   if (J.phase === 'go') {
     if (J.o.state !== 'wait') { M2.momJob = null; return mp; }
@@ -1083,9 +1105,158 @@ function momRoute(mp) {
   if (inHangar(mp.x, mp.z, -2)) { const top = HG.floor + archH(mp.x) + 3; if (mp.y < top) return V3(mp.x, top, mp.z); }
   return mp;
 }
+/* ---------- 小翔：小巡的好朋友，一台紙飛機無人機 ----------
+   三角形的翅膀，三個螺旋槳凹在翅膀的圓洞裡（前面一個、後面兩個），翅膀下面三個輪子，
+   後緣一排彩色燈、左邊紅燈右邊綠燈。很省電，飛高高的幫忙找無人機、在天上傳信號，也會自己載無人機回大機庫。 */
+const XP = V3(DOCK.x + 9, terrainH(DOCK.x + 9, DOCK.z - 3), DOCK.z - 3);   // 小翔自己的停機坪
+function buildXiang() {
+  const root = new THREE.Group(), g = new THREE.Group(); root.add(g); g.scale.setScalar(2.3); g.position.y = 0.37 * 2.3;
+  const T = 0.08, DUCTS = [[0, -0.4], [-0.48, 0.25], [0.48, 0.25]], DR = 0.17;
+  const outline = [[0, -0.9], [1.0, 0.55], [0.25, 0.45], [0, 0.55], [-0.25, 0.45], [-1.0, 0.55]];
+  const sh = new THREE.Shape(); outline.forEach(([x, z], i) => i ? sh.lineTo(x, z) : sh.moveTo(x, z)); sh.closePath();
+  for (const [x, z] of DUCTS) { const h = new THREE.Path(); h.absarc(x, z, DR, 0, Math.PI * 2, true); sh.holes.push(h); }
+  const wg = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 20 }); wg.rotateX(Math.PI / 2);
+  const wing = new THREE.Mesh(wg, std(0x5cc8ff, { roughness: 0.6, flatShading: false })); wing.castShadow = true; g.add(wing);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), std(0x3a9fe0, { roughness: 0.5, flatShading: false })); body.scale.set(0.2, 0.09, 0.36); body.position.y = 0.01; g.add(body);
+  const rimM = std(0x2b3138), props = [], discs = [], wheels = [];
+  for (const [x, z] of DUCTS) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(DR, 0.025, 8, 24), rimM); rim.rotation.x = Math.PI / 2; rim.position.set(x, -0.05, z); g.add(rim);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.045), std(0xe3e8ec)); blade.position.set(x, -0.05, z); g.add(blade); props.push(blade);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(DR - 0.01, 20), new THREE.MeshBasicMaterial({ color: 0xf2f5f7, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(x, -0.045, z); g.add(disc); discs.push(disc);
+  }
+  for (const [x, z] of [[0, -0.5], [-0.38, 0.35], [0.38, 0.35]]) {   // 三個輪子
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 6), rimM); st.position.set(x, -T - 0.11, z); g.add(st);
+    const hold = new THREE.Group(); hold.rotation.z = Math.PI / 2; hold.position.set(x, -T - 0.22, z); g.add(hold);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 14), std(0x16191c)); hold.add(w); wheels.push(w);
+  }
+  const leds = [];
+  for (const [x, z] of [[-0.92, 0.53], [-0.62, 0.51], [-0.38, 0.47], [-0.12, 0.5], [0.12, 0.5], [0.38, 0.47], [0.62, 0.51], [0.92, 0.53]]) {
+    const m = new THREE.MeshBasicMaterial({ color: 0xffffff }), l = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), m); l.position.set(x, -0.03, z + 0.03); g.add(l); leds.push(m);
+  }
+  const navR = new THREE.MeshBasicMaterial({ color: 0xff3b30 }), navG = new THREE.MeshBasicMaterial({ color: 0x34e06a });
+  for (const [x, m] of [[-1.02, navR], [1.02, navG]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), m); l.position.set(x, -0.02, 0.56); g.add(l); }
+  root.rotation.order = 'YXZ'; scene.add(root);
+  return { root, props, discs, wheels, leds, nav: [navR, navG] };
+}
+var XI = Object.assign(buildXiang(), { state: 'ok', bat: 100, job: null, next: 12, vel: V3(0, 0, 0), yaw: 0, bank: 0, spin: 0, landed: true, downP: null, saidFind: -99 });
+const xRope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), std(0x3a2e24)); xRope.visible = false; scene.add(xRope);
+{ const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.3, 28), std(0x9fd8ff, { flatShading: false })); pad.position.copy(XP).add(V3(0, 0.15, 0)); pad.receiveShadow = true; scene.add(pad);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.12, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = Math.PI / 2; ring.position.copy(XP).add(V3(0, 0.32, 0)); scene.add(ring); }
+const XP_TOP = XP.y + 0.3;
+function xiangReset() {
+  Object.assign(XI, { state: 'ok', bat: 100, job: null, next: 12, landed: true, downP: null, saidFind: -99, yaw: Math.PI, bank: 0 }); XI.vel.set(0, 0, 0);
+  XI.root.position.set(XP.x, XP_TOP, XP.z); XI.root.visible = ST.mode === 2; xRope.visible = false;
+}
+function xiangSay(text) { if (simClock - XI.saidFind > 5) { XI.saidFind = simClock; sayText('小翔', text); } }
+function xiangStep(dt, t) {
+  const X = XI, p = X.root.position;
+  X.root.visible = ST.mode === 2; xRope.visible = false; if (ST.mode !== 2) return;
+  const home = V3(XP.x, XP_TOP, XP.z);
+  let tgt = null, land = false;
+  if (X.state === 'down') { tgt = X.downP.clone(); land = true; }
+  else if (X.state === 'home') { tgt = home; land = true; }
+  else if (M2.day === 2) { if (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'over') tgt = R.root.position.clone().add(V3(10, 5, 5)); else { tgt = home; land = true; } }
+  else if (ST.done || (!ST.flying && !X.job)) { tgt = home; land = true; }    // 小巡在家時，小翔也回自己的停機坪
+  else {
+    X.next -= dt;
+    if (!X.job && X.next <= 0 && X.bat > 35) { const o = m2Nearest(p, q => !(M2.momJob && M2.momJob.o === q) && q !== M2.carried); if (o) X.job = { o, phase: 'go' }; X.next = 30; }
+    const J = X.job;
+    if (J && J.phase === 'go') {
+      if (J.o.state !== 'wait') X.job = null;
+      else { tgt = J.o.root.position.clone().add(V3(0, 7.5, 0)); if (hdist(p, tgt) < 2.4 && Math.abs(p.y - tgt.y) < 2.5) { J.phase = 'carry'; J.o.state = 'xcarry'; J.o.icon.visible = false; J.o.setFace('open'); J.o.body.rotation.set(0, 0, 0); xiangSay('這一台我來載！'); } }
+    }
+    if (X.job && X.job.phase === 'carry') {
+      const o = X.job.o, hook = p.clone().add(V3(0, -0.4, 0)); o.root.position.copy(hook).add(V3(0, -5.6, 0));
+      xRope.visible = true; const b = o.root.position.clone().add(V3(0, 1, 0)); xRope.position.copy(hook).lerp(b, 0.5); xRope.scale.set(1, hook.distanceTo(b), 1); xRope.lookAt(b); xRope.rotateX(Math.PI / 2);
+      tgt = V3(HG.x + 7, HG.floor + 12, HG.z + HG.hd + 9);
+      if (hdist(p, tgt) < 3.5) { m2Save(o, 'xiang'); X.job = null; }
+    }
+    if (!tgt) {   // 幫忙找：去小巡附近還沒人找到的無人機上空，找完就在小巡上面繞圈，幫他傳信號
+      let b = null, bd = 1e9; for (const o of M2.list) { if (o.state !== 'wait' || o.found) continue; const d = hdist(o.root.position, pos); if (d < 90 && d < bd) { bd = d; b = o; } }
+      if (b) tgt = V3(b.root.position.x, Math.max(terrainH(b.root.position.x, b.root.position.z), WATER_Y) + 16, b.root.position.z);
+      else { const a = t * 0.3; tgt = V3(pos.x + Math.cos(a) * 20, 0, pos.z + Math.sin(a) * 20); tgt.y = Math.max(pos.y + 6, terrainH(tgt.x, tgt.z) + 12); }
+    }
+  }
+  // 飛過去：在天上維持在地面以上；降落時先到停機坪上方，再慢慢降下來
+  if (land) {
+    const above = tgt.clone().add(V3(0, 10, 0));
+    if (hdist(p, tgt) > 1.5) tgt = above.setY(Math.max(above.y, terrainH(p.x, p.z) + 8));
+  }
+  const d = tgt.clone().sub(p), dist = d.length(), sp = X.job && X.job.phase === 'carry' ? 10 : 17;
+  X.vel.lerp(dist > 0.01 ? d.multiplyScalar(Math.min(sp, dist * 1.6) / dist) : V3(0, 0, 0), 1 - Math.exp(-dt * 2.2));
+  p.addScaledVector(X.vel, dt);
+  const onGround = land && hdist(p, tgt) < 1.6 && p.y - tgt.y < 0.6;
+  if (!onGround) p.y = Math.max(p.y, Math.max(terrainH(p.x, p.z), WATER_Y) + (land ? 0 : 4));
+  X.landed = onGround;
+  const hs = Math.hypot(X.vel.x, X.vel.z);
+  if (hs > 1.2) { const ty = Math.atan2(-X.vel.x, -X.vel.z); let dy = ty - X.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; X.yaw += dy * (1 - Math.exp(-dt * 3)); X.bank += (clamp(-dy * 1.6, -0.6, 0.6) - X.bank) * (1 - Math.exp(-dt * 3)); }
+  else X.bank *= Math.exp(-dt * 3);
+  X.root.rotation.set(onGround ? 0 : -0.04 * Math.min(1, hs / 10), X.yaw, onGround ? 0 : X.bank);
+  X.spin += ((onGround ? 0 : 60) - X.spin) * (1 - Math.exp(-dt * (onGround ? 1.4 : 6)));
+  X.props.forEach((b, i) => { b.rotation.y += X.spin * dt * (i % 2 ? 1 : -1); }); X.discs.forEach(c => { c.visible = X.spin > 18; });
+  X.leds.forEach((m, i) => m.color.setHSL((i / X.leds.length + t * 0.35) % 1, 0.95, 0.6));
+  const on = (t % 1) < 0.55; X.nav[0].color.setHex(on ? 0xff3b30 : 0x5a1512); X.nav[1].color.setHex(on ? 0x34e06a : 0x10501f);
+  // 一邊飛一邊找：小翔或小巡附近的無人機會被找到，出現在地圖上
+  if (M2.day === 1 && ST.playing && !ST.done) for (const o of M2.list) {
+    if (o.state !== 'wait' || o.found) continue;
+    const byX = !X.landed && hdist(o.root.position, p) < 32, byR = ST.flying && hdist(o.root.position, pos) < 40;
+    if (byX || byR) { o.found = true; o.icon.visible = true; if (byX) xiangSay(`我找到一台${o.type === 'bat' ? '沒電' : o.type === 'crash' ? '撞山' : '被強風吹落'}的無人機了！`); }
+  }
+  // 電量：很省電；在自己的停機坪上充電；沒電了就找地方降落，等小巡來分電
+  if (M2.day === 1 && !ST.done && ST.playing) {
+    if (X.landed && hdist(p, home) < 2) X.bat = Math.min(100, X.bat + 8 * dt);
+    else if (!X.landed) X.bat = Math.max(0, X.bat - (X.job && X.job.phase === 'carry' ? 0.3 : 0.2) * dt);
+    if (X.state === 'home' && X.landed && X.bat >= 99.5) { X.state = 'ok'; xiangSay('充飽電了，我再去幫忙找！'); }
+    if (X.state === 'ok' && X.bat < 12 && !X.job) {
+      const gy = terrainH(p.x, p.z);
+      if (gy > WATER_Y + 0.3 && !inHangar(p.x, p.z, -3) && !overPond(p.x, p.z) && !overRiver(p.x, p.z)) {
+        X.state = 'down'; X.downP = V3(p.x, gy, p.z); XI.saidFind = -99; xiangSay('我沒電了，先降落在這裡。小巡，飛過來按住「充電」分一點電給我！');
+      }
+    }
+  }
+}
+function m2Power(dt) {
+  const day1 = M2.day === 1 && !ST.done && ST.playing;
+  if (day1) {
+    // 小巡：飛的時候用電，載東西用得多；停在自己家（白色圓頂）就充電；剩 12% 自動飛回家
+    if (!ST.flying && hdist(pos, DOCK) < 3.5) M2.bat = Math.min(100, M2.bat + 7 * dt);
+    else if (ST.flying) M2.bat = Math.max(0, M2.bat - (ST.carry ? 0.55 : 0.42) * dt);
+    if (ST.flying && M2.bat <= 25 && M2.bat > 12 && !M2.warned) { M2.warned = true; sayText('巡巡媽媽', '小巡快沒電了，記得回家充電喔。'); }
+    if (M2.bat > 40) M2.warned = false;
+    if (ST.flying && M2.bat <= 12 && !M2.rth) { M2.rth = true; sayText('巡巡媽媽', '小巡只剩 12% 的電，自動飛回家充電！'); }
+    if (M2.rth && !ST.flying) M2.rth = false;
+    // 媽媽：比較大，電池也大；在大機庫的停機坪上充電
+    const mpos = M.root.position, momOnPad = hdist(mpos, MOM_PAD) < 2.5 && mpos.y < MOM_PAD.y + 2.75 * 1.45 + 1.5;
+    if (momOnPad) M2.momBat = Math.min(100, M2.momBat + 6 * dt);
+    else if (M2.momState !== 'down') M2.momBat = Math.max(0, M2.momBat - (M2.momJob && M2.momJob.phase === 'carry' ? 0.42 : 0.3) * dt);
+    if (M2.momState === 'home' && momOnPad && M2.momBat >= 99.5) { M2.momState = 'ok'; sayText('巡巡媽媽', '充飽電了！我可以再出去幫忙。'); }
+  }
+  // 分電：飛到沒電的媽媽或小翔旁邊，按住「充電」
+  const mom = M2.momState === 'down' && hdist(pos, M.root.position) < 11, fr = XI.state === 'down' && hdist(pos, XI.root.position) < 11;
+  const near = ST.flying && (mom || fr), btn = $('spray');
+  if (near) { btn.style.display = ''; btn.textContent = '充電'; btn.classList.add('charge'); } else { btn.style.display = 'none'; btn.classList.remove('charge'); }
+  if (near && ST.spraying) {
+    if (M2.bat <= 15) { if (simClock - M2.saidAt > 4) { M2.saidAt = simClock; sayText('巡巡媽媽', '小巡的電不夠了，先回家充電，再回來幫忙。'); } }
+    else {
+      const tg = mom ? M.root.position.clone().add(V3(0, 1, 0)) : XI.root.position.clone().add(V3(0, 0.8, 0)), a = R.root.position.clone().add(V3(0, -1.5, 0));
+      M2.cRope.visible = true; M2.cRope.position.copy(a).lerp(tg, 0.5); M2.cRope.scale.set(1, a.distanceTo(tg), 1); M2.cRope.lookAt(tg); M2.cRope.rotateX(Math.PI / 2);
+      M2.bat -= 9 * dt;
+      if (mom) { M2.momBat += 3.6 * dt; if (M2.momBat >= 35) { M2.momState = 'home'; sayText('巡巡媽媽', '謝謝小巡！我飛回大機庫充電，你也要記得回家充電喔。'); } }
+      else { XI.bat += 7 * dt; if (XI.bat >= 40) { XI.state = 'home'; XI.saidFind = -99; xiangSay('謝謝小巡！我先回停機坪充電。'); } }
+    }
+  }
+  // 電量條和信號
+  const bar = (id, v) => { const e = $(id); e.style.width = Math.max(2, v) + '%'; e.style.background = v < 25 ? '#ff5a4a' : v < 50 ? '#ffc04d' : '#55d68f'; };
+  bar('batX', M2.bat); bar('batM', M2.momBat); bar('batF', XI.bat);
+  const sig = hdist(pos, DOCK) < 70 || (!XI.landed && hdist(pos, XI.root.position) < 90);
+  $('sig').textContent = sig ? '▂▄▆█' : '▂▄'; $('sig').style.color = sig ? '#7fdc9a' : '#ffc04d';
+  $('sig').title = hdist(pos, DOCK) < 70 ? '信號很好' : sig ? '小翔在天上幫忙傳信號' : '信號弱';
+}
 function m2Step(dt, t) {
   M2.charging = false; M2.cRope.visible = false;
   if (ST.mode !== 2) return;
+  m2Power(dt);
   const tgtBat = m2Nearest(pos, q => q.type === 'bat');
   if (false && tgtBat && hdist(pos, tgtBat.root.position) < 6 && pos.y - tgtBat.root.position.y < 14) {
     M2.charging = true; tgtBat.prog += dt / 2; const a = R.root.position.clone().add(V3(0, -2.5, 0)), b = tgtBat.root.position;
@@ -1139,6 +1310,7 @@ function m2Morning() {
   M.root.position.copy(MOM_PAD).add(V3(0, 2.75 * 1.45 + 0.1, 0)); M2.momJob = null;
   M2.list.forEach(o => { if (o.state === 'home') { o.state = 'parked'; o.root.position.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(d => { d.visible = false; }); } o.eyeM.color.set(0x44ff88); });
   envT.night = 0; ST.done = false; M2.sea = 'ready'; M2.playT = 0;
+  M2.bat = 100; M2.momBat = 100; M2.momState = 'ok'; M2.rth = false; xiangReset();   // 睡了一晚，大家都充飽電了
   showTitle('隔天早上', '帶修好的無人機去海邊飛'); later(2.6, () => say(45));
   $('mission').innerHTML = '隔天・帶大家去海邊飛<small>按「起飛」，修好的無人機會跟著小巡</small>';
 }
@@ -1193,12 +1365,14 @@ function m2Map() {
     M2.bg = b; }
   g.drawImage(M2.bg, 0, 0); g.fillStyle = '#ffb238'; g.fillRect(X(DOCK.x) - 6, Z(DOCK.z) - 6, 12, 12);
   const col = { bat: '#e63946', crash: '#ff9f1c', wind: '#3d85c6' };
-  for (const o of M2.list) { if (o.state !== 'wait') continue; g.fillStyle = col[o.type]; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(o.root.position.x), Z(o.root.position.z), 5, 0, Math.PI * 2); g.fill(); g.stroke(); }
+  for (const o of M2.list) { if (o.state !== 'wait' || !o.found) continue; g.fillStyle = col[o.type]; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(o.root.position.x), Z(o.root.position.z), 5, 0, Math.PI * 2); g.fill(); g.stroke(); }
+  { const xp = XI.root.position; g.save(); g.translate(X(xp.x), Z(xp.z)); g.rotate(-XI.yaw); g.fillStyle = '#5cc8ff'; g.strokeStyle = '#08304a'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -9); g.lineTo(8, 6); g.lineTo(-8, 6); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   if (M2.day === 2) { g.strokeStyle = '#3ddc84'; g.lineWidth = 4; g.beginPath(); g.arc(X(SEA.x), Z(SEA.z), 12, 0, Math.PI * 2); g.stroke(); }
   g.save(); g.translate(X(pos.x), Z(pos.z)); g.rotate(-ST.yaw + Math.PI); g.fillStyle = '#ffd34d'; g.strokeStyle = '#2a1a00'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
-  const n = { bat: 0, crash: 0, wind: 0 }; m2Waiting().forEach(o => n[o.type]++);
+  const n = { bat: 0, crash: 0, wind: 0 }; m2Waiting().forEach(o => { if (o.found) n[o.type]++; });
   if (M2.day === 2) { $('mapInfo').innerHTML = '隔天：帶 50 台修好的無人機飛到海邊的<b style="color:#3ddc84">綠色圓圈</b>'; return; }
-  $('mapInfo').innerHTML = `已救 <b>${M2.saved}</b>／50　<i style="background:#e63946"></i>沒電 ${n.bat}　<i style="background:#ff9f1c"></i>撞山 ${n.crash}　<i style="background:#3d85c6"></i>強風 ${n.wind}`;
+  const hid = M2.list.filter(o => o.state === 'wait' && !o.found).length;
+  $('mapInfo').innerHTML = (hid ? `還有 <b>${hid}</b> 台沒找到（藍色三角形是小翔，在幫忙找）<br>` : '') + `已救 <b>${M2.saved}</b>／50　<i style="background:#e63946"></i>沒電 ${n.bat}　<i style="background:#ff9f1c"></i>撞山 ${n.crash}　<i style="background:#3d85c6"></i>強風 ${n.wind}`;
 }
 function startM2() {
   ST.stage = 0; ST.task = 0; ST.busy = 2.4; ST.ev = {}; showTitle('場景二', '50 台無人機大救援');
@@ -1267,6 +1441,11 @@ function step(dt) {
     if (active && Math.abs(yawIn) > 0.12) ST.yaw -= yawIn * 1.5 * dt;
     if (Math.abs(thIn) > 0.15) ST.usLift = thIn;
     if (thIn > 0.6 && !ST.flying && ST.playing && !ST.done && ST.busy <= 0 && !ST.ev.docked) toggleFly();
+  }
+  if (ST.mode === 2 && M2.rth && ST.flying) {   // 電剩 12%：小巡自己飛回白色圓頂降落（就像真的無人機自動返航）
+    const dx = DOCK.x - pos.x, dz = DOCK.z - pos.z, d = Math.hypot(dx, dz) || 1;
+    mvx = dx / d * Math.min(1, d / 10); mvz = dz / d * Math.min(1, d / 10); ST.altT = Math.max(ST.altT, 8);
+    if (d < 1.6 && ST.busy <= 0) { if (ST.carry === 'drone') m2Hook(); toggleFly(); }
   }
   ST.vel.lerp(V3(mvx * SPEED * a, 0, mvz * SPEED * a), Math.min(1, dt * 3.2));
   const nx = pos.x + (ST.vel.x + env.wind * 4.5 * (ST.flying ? 1 : 0)) * dt, nz = pos.z + ST.vel.z * dt;
@@ -1495,6 +1674,7 @@ function step(dt) {
   if (ST.landed > 0 && hdist(pos, DOCK) < 3.5) mp.lerp(MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0)), ST.landed);
   mp = momRoute(mp);
   M.root.position.lerp(mp, Math.min(1, dt * (towRope ? 3 : 2)));
+  xiangStep(dt, t);
   if (towRope) ropeTo(M.root.position.clone().add(V3(0, -4.4, 0)), boat2.localToWorld(V3(0, 0.9, 3)));
   M.root.rotation.y = lerp(M.root.rotation.y, Math.atan2(camera.position.x - M.root.position.x, camera.position.z - M.root.position.z) * 0.6 + ST.yaw * 0.4, Math.min(1, dt * 2));
   M.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; });
