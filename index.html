@@ -1166,6 +1166,8 @@ const qCryTex = faceTex(g => { g.strokeStyle = '#1b1d22'; g.lineWidth = 13; g.li
 const qCheekTex = faceTex(g => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 60); r.addColorStop(0, 'rgba(255,120,150,.9)'); r.addColorStop(1, 'rgba(255,120,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
 const fm = t => new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false });
 const qSleepM = fm(qSleepTex), qCryM = fm(qCryTex), qTearM = new THREE.MeshBasicMaterial({ color: 0x6cc4ff });
+const qWowTex = faceTex(g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill(); g.lineWidth = 8; g.strokeStyle = '#1b1d22'; g.stroke(); g.fillStyle = '#1b1d22'; g.beginPath(); g.arc(64, 66, 15, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(58, 60, 5, 0, Math.PI * 2); g.fill(); });   // 嚇一跳：睜得大大的眼睛、小小的眼珠
+const qWowM = fm(qWowTex);
 const qEyeM = fm(qEyeTex), qHeartM = fm(qHeartTex), qSadM = fm(qSadTex), qSmileM = fm(qSmileTex), qCheekM = fm(qCheekTex);
 const MINI_VAR = MINI_COLS;
 function buildMini(ci) {
@@ -1358,14 +1360,20 @@ function xiangReset() {
 }
 function xiangSay(text) { if (simClock - XI.saidFind > 5) { XI.saidFind = simClock; sayText('小翔', text); } }
 function xiangStep(dt, t) {
-  { const em = M2.fall && M2.fall.who === 'xiang' ? qCryM : XI.state === 'down' ? qSleepM : qEyeM; XI.eyes.forEach(e => { e.material = em; }); }
+  {   // 掉到水裡：先嚇一跳把眼睛張得大大的，然後一直眨眼、身上的燈一閃一閃
+    const F = M2.fall, wet = F && F.who === 'xiang', ft = wet ? F.t : 0;
+    const em = wet ? qWowM : XI.state === 'down' ? qSleepM : qEyeM;
+    const pop = !wet ? 1 : ft < 0.25 ? 1 + ft / 0.25 * 0.75 : ft < 0.6 ? 1.75 - (ft - 0.25) / 0.35 * 0.3 : 1.45;
+    const blink = wet && ft > 0.9 && (ft % 1.2) < 0.13;
+    XI.eyes.forEach(e => { e.material = em; e.scale.set(0.24 * pop, 0.24 * pop * (blink ? 0.12 : 1), 1); });
+  }
   const X = XI, p = X.root.position;
   X.root.visible = ST.mode === 2; xRope.visible = false; if (ST.mode !== 2) return;
   const home = V3(XP.x, XP_TOP, XP.z);
   let tgt = null, land = false;
   if (M2.fall && M2.fall.who === 'xiang') {   // 在水裡漂，或被小巡和媽媽吊著走
     p.copy(fallPos('xiang')); X.root.rotation.set(0.15, X.yaw, 0.1); X.spin = 0; X.landed = false; X.discs.forEach(c => { c.visible = false; });
-    X.leds.forEach((m, i) => m.color.setHSL((i / X.leds.length + t * 0.35) % 1, 0.95, 0.6)); return;
+    const on = Math.floor(t * 5) % 2 === 0; X.leds.forEach(m => m.color.setHex(on ? 0xffe14a : 0x2a2a2a)); X.nav[0].color.setHex(on ? 0xff3b30 : 0x3a0d0b); X.nav[1].color.setHex(on ? 0x34e06a : 0x0b3a17); return;   // 閃閃閃，讓大家看到小翔在哪裡
   }
   if (M2.fall && !(X.job && X.job.phase === 'carry')) tgt = fallPos('xiang');
   else if (X.state === 'down') { tgt = X.downP.clone(); land = true; }
