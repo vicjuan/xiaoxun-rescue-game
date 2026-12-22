@@ -848,19 +848,39 @@ function resetWorld() {
 /* ---------- voice ---------- */
 let actx = null, vbufs = [], voiceOn = true, curSrc = null, sayTimer = 0;
 async function initAudio() {
+  try { if (window.speechSynthesis && !initAudio.sp) { initAudio.sp = 1; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); await actx.resume(); if (!vbufs.length) vbufs = await Promise.all(VOICE.map(b => actx.decodeAudioData(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer))); }
   catch (e) { voiceOn = false; $('voiceBtn').textContent = '這台裝置無法播放聲音'; }
 }
 function say(i) {
   if (i < 0) return;
   $('say').innerHTML = '<b>巡巡媽媽：</b>' + LINES[i]; $('say').style.opacity = 1; sayTimer = 4.5;
+  try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
   if (voiceOn && actx && vbufs[i]) { if (curSrc) try { curSrc.stop(); } catch (e) {} const s = actx.createBufferSource(); s.buffer = vbufs[i]; s.connect(actx.destination); s.start(); curSrc = s; }
+}
+/* 新的話用裝置的語音唸出來：每個角色的聲音高低、快慢都不一樣 */
+const TALK = { '巡巡媽媽': [0.95, 0.95], '小巡': [1.45, 1.08], '小翔': [1.85, 1.2], '修理員叔叔': [0.6, 0.92] };
+let zhVoice = null;
+function pickVoice() {
+  try { const vs = speechSynthesis.getVoices(); zhVoice = vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /zh[-_](HK|CN)|cmn/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null; } catch (e) {}
+}
+try { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) {}
+function speak(who, text) {
+  try {
+    if (!voiceOn || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/<[^>]*>/g, '').replace(/[「」]/g, ''));
+    const [pitch, rate] = TALK[who] || [1, 1];
+    u.lang = zhVoice ? zhVoice.lang : 'zh-TW'; if (zhVoice) u.voice = zhVoice; u.pitch = pitch; u.rate = rate;
+    speechSynthesis.speak(u);
+  } catch (e) {}
 }
 function sayText(who, text) {
   $('say').innerHTML = `<b>${who}：</b>${text}`; $('say').style.opacity = 1; sayTimer = 4.5;
   if (curSrc) try { curSrc.stop(); } catch (e) {}
+  speak(who, text);
 }
-$('voiceBtn').addEventListener('click', () => { voiceOn = !voiceOn; $('voiceBtn').textContent = '聲音：' + (voiceOn ? '開' : '關'); $('voiceBtn').setAttribute('aria-pressed', voiceOn); if (voiceOn) initAudio(); });
+$('voiceBtn').addEventListener('click', () => { voiceOn = !voiceOn; if (!voiceOn) try { speechSynthesis.cancel(); } catch (e) {} $('voiceBtn').textContent = '聲音：' + (voiceOn ? '開' : '關'); $('voiceBtn').setAttribute('aria-pressed', voiceOn); if (voiceOn) initAudio(); });
 
 /* ---------- input ---------- */
 const input = { x: 0, z: 0 }, keys = {};
@@ -1253,12 +1273,13 @@ function m2Hook() {
   if (M2.fall) return fallHook();
   if (M2.shake) return;
   // 到了大機庫：先用爪子握握手，再把吊籃、鉤子、爪子上的無人機都放進去
-  if (M2.cargo.length && (near(DOCK, 9) || inHangar(pos.x, pos.z, -3))) { M2.shake = { o: M2.cargo[0], t: 0, heart: false }; return; }
+  if (M2.cargo.length && (near(DOCK, 9) || inHangar(pos.x, pos.z, -3))) { M2.shake = { o: M2.cargo[0], t: 0, heart: false }; sayText('小巡', '握握手！到家了，你安全了！'); return; }
   const o = m2Nearest(pos);
   if (!o || !near(o.root.position, 6)) { if (M2.cargo.length) sayText('巡巡媽媽', `已經載了 ${M2.cargo.length} 台，${M2.cargo.length < 3 ? '可以再去載，' : ''}飛回大機庫按「吊籃」放下來。`); else say(17); return; }
   if (M2.cargo.length >= 3) { sayText('巡巡媽媽', '吊籃、鉤子、爪子都滿了！先飛回大機庫放下來吧。'); return; }
   const slot = ['basket', 'hook', 'claw'][M2.cargo.length];
   ST.carry = 'drone'; M2.cargo.push(o); M2.carried = o; o.cslot = slot; o.state = 'carried'; o.icon.visible = false; o.setFace('open'); if (M2.momJob && M2.momJob.o === o) M2.momJob = null;
+  if (M2.cargo.length === 1) sayText('小巡', ['我來救你了！坐進吊籃裡喔！', '別怕，我帶你回家！', '抓緊喔，我們出發！'][M2.saved % 3]);
   if (M2.cargo.length > 1) sayText('巡巡媽媽', slot === 'hook' ? '用鉤子再勾一台！還可以用爪子再抓一台。' : '用爪子抓住第三台！吊籃、鉤子、爪子都滿了，飛回大機庫吧。');
 }
 function m2Hint() {
@@ -1482,7 +1503,7 @@ function fallIn(who, p) {
   M2.fall = { who, p: V3(p.x, surfY(p), p.z), phase: 'wait', t: 0, said: -99 };
   if (M2.momJob && M2.momJob.phase === 'go') M2.momJob = null;
   if (XI.job && XI.job.phase === 'go') XI.job = null;
-  if (who === 'xiao') { M2.rth = false; sayText('巡巡媽媽', '哎呀，小巡掉到水裡了！媽媽和小翔馬上一起來救你！'); }
+  if (who === 'xiao') { M2.rth = false; sayText('小巡', '哎呀！我掉到水裡了！媽媽、小翔，救命！'); later(1.8, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起來救你！'); }); }
   else if (who === 'mom') sayText('巡巡媽媽', '哎呀！我沒電掉到水裡了！小巡、小翔，快一起來救我！');
   else sayText('小翔', '哎呀！我沒電掉到水裡了！小巡和媽媽，快一起來救我！');
 }
@@ -1532,7 +1553,7 @@ function fallStep(dt) {
     if (F.phase === 'lift' && hdist(M.root.position, V3(DOCK.x - 3.2, 0, DOCK.z)) < 2.5) F.phase = 'down';
     if (F.phase === 'down' && M.root.position.y < Math.max(PAD_Y, surfY(M.root.position)) + 8.5) {
       M2.fall = null; ST.flying = false; pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.vel.set(0, 0, 0); flyUI();
-      sayText('巡巡媽媽', '到家了！小巡先在圓頂裡充電、晾乾。'); return;
+      sayText('小巡', '謝謝媽媽和小翔！我先充電、晾乾翅膀。'); return;
     }
   } else if (F.phase === 'wait' && simClock - F.said > 9 && hdist(pos, F.p) > 12) { F.said = simClock; sayText('巡巡媽媽', F.who === 'mom' ? '飛到媽媽上面，按「吊籃」，和小翔一起把媽媽吊起來！' : '飛到小翔上面，按「吊籃」，和媽媽一起把小翔吊起來！'); }
   if (F.phase !== 'wait') {   // 兩條繩子
@@ -1549,7 +1570,7 @@ function m2Power(dt) {
     else if (ST.flying && !M2.fall) M2.bat = Math.max(0, M2.bat - (0.42 + 0.12 * M2.cargo.length) * dt);
     if (ST.flying && M2.bat <= 25 && M2.bat > 12 && !M2.warned) { M2.warned = true; sayText('巡巡媽媽', '小巡快沒電了，記得回家充電喔。'); }
     if (M2.bat > 40) M2.warned = false;
-    if (ST.flying && M2.bat <= 12 && !M2.rth) { M2.rth = true; sayText('巡巡媽媽', '小巡只剩 12% 的電，自動飛回家充電！'); }
+    if (ST.flying && M2.bat <= 12 && !M2.rth) { M2.rth = true; sayText('小巡', '我快沒電了，先自己飛回家充電！'); }
     if (M2.rth && !ST.flying) M2.rth = false;
     // 媽媽：比較大，電池也大；在大機庫的停機坪上充電
     const mpos = M.root.position, momOnPad = hdist(mpos, MOM_PAD) < 2.5 && mpos.y < MOM_PAD.y + 2.75 * 1.45 + 1.5;
