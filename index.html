@@ -1343,8 +1343,9 @@ function buildXiang() {
   }
   const navR = new THREE.MeshBasicMaterial({ color: 0xff3b30 }), navG = new THREE.MeshBasicMaterial({ color: 0x34e06a });
   for (const [x, m] of [[-1.02, navR], [1.02, navG]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), m); l.position.set(x, -0.02, 0.56); g.add(l); }
+  const eyes = [-1, 1].map(sx => { const e = new THREE.Mesh(qFace, qEyeM); e.scale.set(0.12, 0.12, 1); e.position.set(sx * 0.072, 0.062, -0.3); e.rotation.set(-0.75, Math.PI + sx * 0.3, 0, 'YXZ'); g.add(e); return e; });   // 小翔的兩個大眼睛
   root.rotation.order = 'YXZ'; scene.add(root);
-  return { root, props, discs, wheels, leds, nav: [navR, navG] };
+  return { root, props, discs, wheels, leds, nav: [navR, navG], eyes };
 }
 var XI = Object.assign(buildXiang(), { state: 'ok', bat: 100, job: null, next: 12, vel: V3(0, 0, 0), yaw: 0, bank: 0, spin: 0, landed: true, downP: null, saidFind: -99 });
 const xRope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), std(0x3a2e24)); xRope.visible = false; scene.add(xRope);
@@ -1357,6 +1358,7 @@ function xiangReset() {
 }
 function xiangSay(text) { if (simClock - XI.saidFind > 5) { XI.saidFind = simClock; sayText('小翔', text); } }
 function xiangStep(dt, t) {
+  { const em = M2.fall && M2.fall.who === 'xiang' ? qCryM : XI.state === 'down' ? qSleepM : qEyeM; XI.eyes.forEach(e => { e.material = em; }); }
   const X = XI, p = X.root.position;
   X.root.visible = ST.mode === 2; xRope.visible = false; if (ST.mode !== 2) return;
   const home = V3(XP.x, XP_TOP, XP.z);
