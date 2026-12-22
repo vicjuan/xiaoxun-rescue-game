@@ -1343,7 +1343,7 @@ function buildXiang() {
   }
   const navR = new THREE.MeshBasicMaterial({ color: 0xff3b30 }), navG = new THREE.MeshBasicMaterial({ color: 0x34e06a });
   for (const [x, m] of [[-1.02, navR], [1.02, navG]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), m); l.position.set(x, -0.02, 0.56); g.add(l); }
-  const eyes = [-1, 1].map(sx => { const e = new THREE.Mesh(qFace, qEyeM); e.scale.set(0.12, 0.12, 1); e.position.set(sx * 0.072, 0.062, -0.3); e.rotation.set(-0.75, Math.PI + sx * 0.3, 0, 'YXZ'); g.add(e); return e; });   // 小翔的兩個大眼睛
+  const eyes = [-1, 1].map(sx => { const e = new THREE.Mesh(qFace, qEyeM); e.scale.set(0.24, 0.24, 1); e.position.set(sx * 0.12, 0.112, -0.02); e.rotation.set(-1.15, Math.PI + sx * 0.18, 0, 'YXZ'); g.add(e); return e; });   // 小翔的兩個大眼睛
   root.rotation.order = 'YXZ'; scene.add(root);
   return { root, props, discs, wheels, leds, nav: [navR, navG], eyes };
 }
