@@ -50,6 +50,9 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .bar{width:clamp(60px,14vw,110px);height:9px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}
 .bar i{display:block;height:100%;width:100%;background:var(--water)}
 .batBox{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.batBox .bl{font-size:11px;opacity:.85}.bar.sm{width:clamp(28px,6vw,52px)}.batBox .sig{font-size:11px;letter-spacing:-1px;color:#7fdc9a;margin-left:2px}
+/* 場景二的電量表做小一點，不要擋到前面 */
+.meters.small{gap:5px;padding:3px 8px;font-size:11px;border-radius:9px;opacity:.88}
+.meters.small .batBox{gap:3px}.meters.small .batBox .bl{font-size:9.5px}.meters.small .bar.sm{width:clamp(18px,3.2vw,30px);height:5px}.meters.small .batBox .sig{font-size:9px}
 .say{position:absolute;left:50%;transform:translateX(-50%);bottom:clamp(120px,26%,170px);max-width:min(88%,560px);background:#ffffff;color:#173840;border-radius:16px;padding:8px 14px;font-family:var(--display);font-weight:700;font-size:clamp(14px,2.8vw,19px);text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3);opacity:0;transition:opacity .25s;pointer-events:none}
 .say b{color:#2f8f83}
 .edge{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;display:none}
@@ -840,7 +843,7 @@ function resetWorld() {
   dome.visible = false; hearts.forEach(h => scene.remove(h.s)); hearts.length = 0;
   SMOKE.forEach(o => { o.on = false; o.s.visible = false; }); dropS.forEach((d, k) => { d.on = false; dropPos[k * 3 + 1] = -999; });
   $('end').style.display = 'none'; timers.length = 0;
-  m2Reset(); $('mapBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; $('spray').classList.remove('charge'); document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; $('batBox').style.display = ST.mode === 2 ? '' : 'none'; $('mapOv').style.display = 'none';
+  m2Reset(); $('mapBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; $('spray').classList.remove('charge'); document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; document.querySelector('.meters').classList.toggle('small', ST.mode === 2); $('batBox').style.display = ST.mode === 2 ? '' : 'none'; $('mapOv').style.display = 'none';
   FARM_FIRES.forEach(f => { f.hp = 0; f.g.visible = false; }); ST.side = { kite: false, dog: false }; ST.starN = 0; ST.edgeUntil = 0; ST.edgeSaid = -99;
   STARS.forEach(o => { o.got = false; o.g.visible = true; }); $('starN').textContent = 0; boat2.position.copy(BOAT2_START); boat2.rotation.set(0, -2.2, 0);
 }
