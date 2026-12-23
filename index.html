@@ -922,6 +922,7 @@ function overWater() { return overRiver(pos.x, pos.z) || overPond(pos.x, pos.z) 
 function flyUI() { const b = $('fly'); b.textContent = ST.flying ? '降落' : '起飛'; b.classList.toggle('land', ST.flying); }
 function toggleFly() {
   if (!ST.playing || ST.done || ST.ev.docked) return;
+  if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.repair) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('修理員叔叔', '等一下喔，我還在幫小巡換螺旋槳！'); } return; }
   if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.bat < 30) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('巡巡媽媽', `小巡還在充電（${Math.floor(M2.bat)}%），充到 30% 以上才能起飛喔。`); } return; }
   if (!ST.flying) { ST.flying = true; ST.altT = Math.max(ST.altT, 6); }
   else { if (overWater()) { if (ST.mode === 2 && M2.day === 1 && !M2.fall) fallIn('xiao', pos); else say(24); return; } ST.flying = false; }
@@ -1151,18 +1152,20 @@ function mechReset() { MECH.q.length = 0; MECH.job = null; MECH.g.position.copy(
 function mechStep(dt) {
   const K = MECH, t = simClock, g = K.g;
   if (!K.job && K.q.length && ST.mode === 2) K.job = { o: K.q.shift(), t: 0 };
-  const J = K.job, tgt = J ? V3(J.o.slot.x, HG.floor, J.o.slot.z + 1.7) : K.home;
+  const J = K.job, tgt = J ? (J.o.xiao ? V3(DOCK.x + 3, 0, DOCK.z + 0.5) : V3(J.o.slot.x, HG.floor, J.o.slot.z + 1.7)) : K.home;
   const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz);
   let walk = 0;
-  if (d > 0.25) { const v = Math.min(d, 4.5 * dt); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); walk = 1; }
-  else if (J) g.rotation.y = Math.PI;
-  g.position.y = HG.floor + (walk ? Math.abs(Math.sin(t * 9)) * 0.06 : 0);
+  if (d > 0.25) { const v = Math.min(d, (J && J.o.xiao ? 7 : 4.5) * dt); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); walk = 1; }
+  else if (J) g.rotation.y = J.o.xiao ? -Math.PI / 2 : Math.PI;
+  const gy = inHangar(g.position.x, g.position.z, 0) ? HG.floor : hdist(g.position, DOCK) < 4.6 ? PAD_Y : Math.max(terrainH(g.position.x, g.position.z), HG.floor - 0.4);
+  g.position.y = gy + (walk ? Math.abs(Math.sin(t * 9)) * 0.06 : 0);
   K.legs[0].rotation.x = walk * Math.sin(t * 9) * 0.6; K.legs[1].rotation.x = -walk * Math.sin(t * 9) * 0.6;
   K.arms[0].rotation.x = -walk * Math.sin(t * 9) * 0.5;
   if (J && d <= 0.25) {   // 用扳手修
     J.t += dt; K.arms[1].rotation.x = -1.3 + Math.sin(J.t * 13) * 0.5; K.arms[0].rotation.x = -0.6;
-    if (J.o.state === 'home' && J.o.anim > 0.5) J.o.body.rotation.z = Math.sin(J.t * 20) * 0.04;
-    if (J.t > 2.2) {
+    if (!J.o.xiao && J.o.state === 'home' && J.o.anim > 0.5) J.o.body.rotation.z = Math.sin(J.t * 20) * 0.04;
+    if (J.o.xiao && J.t > 3) { K.job = null; M2.repair = false; heartAt(R.root.position.clone().add(V3(0, 2.5, 0))); sayText('修理員叔叔', '換好新的螺旋槳了！小巡可以再飛了！'); return; }
+    if (J.t > 2.2 && !J.o.xiao) {
       J.o.body.rotation.z = 0; heartAt(J.o.root.position.clone().add(V3(0, 2.2, 0)));
       if (K.first) { K.first = false; K.saidAt = t; sayText('修理員叔叔', '我是小巡和巡巡媽媽的修理員叔叔！救回來的無人機，我來把它修好！'); }
       else if (t - K.saidAt > 25) { K.saidAt = t; sayText('修理員叔叔', ['修好了！又可以飛了！', '這台修好了，謝謝小巡！', '螺旋槳換好了，電池也充好了！'][Math.floor(t) % 3]); }
@@ -1256,7 +1259,7 @@ function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0; M2.day = 1; M2.sea = null; M2.playT = 0;
   M2.list.forEach(o => { o.state = 'wait'; o.prog = 0; o.anim = 0; o.rotors.forEach(b => { b.visible = true; }); m2Pose(o); o.root.visible = ST.mode === 2; o.found = hdist(o.home, DOCK) < 70; o.icon.visible = ST.mode === 2 && o.found; });
   M2.cRope.visible = false;
-  M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0; M2.shake = null; M2.cargo = []; M2.carried = null; M2.fall = null; mechReset();
+  M2.repair = false; M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0; M2.shake = null; M2.cargo = []; M2.carried = null; M2.fall = null; mechReset();
   M2.momBat = 100; M2.momState = 'ok'; M2.momDownP = null; M2.saidAt = -99;
   if (typeof XI !== 'undefined') xiangReset();
 }
@@ -1287,7 +1290,8 @@ function m2Hook() {
 }
 function m2Hint() {
   if (M2.day === 2) return seaWord(M2.sea === 'night' ? '晚上了，大家在大機庫裡睡覺…' : M2.sea === 'ready' ? '按「起飛」，修好的無人機會跟著小巡一起出發' : M2.sea === 'go' ? '帶大家飛到海邊的綠色圓圈' : '在海上和大家一起飛吧！');
-  if (M2.fall) { const F = M2.fall; return F.who === 'xiao' ? '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家' : F.phase === 'wait' ? `${F.who === 'mom' ? '媽媽' : '小翔'}掉到水裡了！飛到上面按「吊籃」，和${F.who === 'mom' ? '小翔' : '媽媽'}一起吊起來` : `一起把${F.who === 'mom' ? '媽媽載回大機庫' : '小翔載回小巡家旁邊的藍色停機坪'}，再按「吊籃」放下來`; }
+  if (M2.repair) return '修理員叔叔正在幫小巡換新的螺旋槳…';
+  if (M2.fall) { const F = M2.fall; return F.who === 'xiao' ? (F.crash ? '小巡撞到山掉下來了！媽媽和小翔正一起用繩子把它吊回家' : '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家') : F.who === 'xiao' ? '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家' : F.phase === 'wait' ? `${F.who === 'mom' ? '媽媽' : '小翔'}掉到水裡了！飛到上面按「吊籃」，和${F.who === 'mom' ? '小翔' : '媽媽'}一起吊起來` : `一起把${F.who === 'mom' ? '媽媽載回大機庫' : '小翔載回小巡家旁邊的藍色停機坪'}，再按「吊籃」放下來`; }
   if (M2.rth) return '電快沒了，小巡正在自動飛回家充電…';
   if (!ST.flying && hdist(pos, DOCK) < 3.5 && M2.bat < 99.5) return `小巡充電中 ${Math.floor(M2.bat)}%，充到 30% 以上就能再起飛`;
   if (M2.momState === 'down' || XI.state === 'down') { const who = M2.momState === 'down' ? '媽媽' : '小翔'; return `${who}沒電了！飛到${who}旁邊，按住綠色的「充電」分電給${who}`; }
@@ -1501,12 +1505,14 @@ function handshake(dt) {
 const FR = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5), std(0x3a2e24)); m.visible = false; scene.add(m); return m; });
 const isWet = p => overRiver(p.x, p.z) || overPond(p.x, p.z) || terrainH(p.x, p.z) < WATER_Y - 0.3;
 const surfY = p => Math.max(terrainH(p.x, p.z), WATER_Y);
-function fallIn(who, p) {
+function fallIn(who, p, crash) {
   if (M2.fall) return;
-  M2.fall = { who, p: V3(p.x, surfY(p), p.z), phase: 'wait', t: 0, said: -99 };
+  if (crash && isWet(p)) crash = false;
+  M2.fall = { who, p: V3(p.x, crash ? terrainH(p.x, p.z) : surfY(p), p.z), phase: 'wait', t: 0, said: -99, crash: !!crash, y0: crash ? pos.y : 0 };
   if (M2.momJob && M2.momJob.phase === 'go') M2.momJob = null;
   if (XI.job && XI.job.phase === 'go') XI.job = null;
-  if (who === 'xiao') { M2.rth = false; sayText('小巡', '哎呀！我掉到水裡了！媽媽、小翔，救命！'); later(1.8, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起來救你！'); }); }
+  if (who === 'xiao' && crash) { M2.rth = false; sayText('小巡', '哎呀！我撞到山，掉下來了！螺旋槳壞了，飛不起來…媽媽、小翔，救命！'); later(2.6, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起去把你吊回家！'); }); }
+  else if (who === 'xiao') { M2.rth = false; sayText('小巡', '哎呀！我掉到水裡了！媽媽、小翔，救命！'); later(1.8, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起來救你！'); }); }
   else if (who === 'mom') sayText('巡巡媽媽', '哎呀！我沒電掉到水裡了！小巡、小翔，快一起來救我！');
   else sayText('小翔', '哎呀！我沒電掉到水裡了！小巡和媽媽，快一起來救我！');
 }
@@ -1516,6 +1522,7 @@ function fallPos(who) {
   const F = M2.fall, P = { xiao: R.root.position, mom: M.root.position, xiang: XI.root.position };
   const lifters = ['xiao', 'mom', 'xiang'].filter(k => k !== F.who);
   if (who === F.who) {
+    if (F.crash && F.phase === 'wait') return F.p.clone().setY(lerp(F.y0, F.p.y + 2.3, sm(0, 0.9, F.t)));   // 從空中掉下來，躺在山坡上
     const sink = who === 'mom' ? 2.0 : who === 'xiao' ? 0.9 : 0.15;
     if (F.phase === 'wait') return F.p.clone().add(V3(0, sink + fbob(simClock), 0));
     const mid = P[lifters[0]].clone().lerp(P[lifters[1]], 0.5);
@@ -1555,8 +1562,9 @@ function fallStep(dt) {
     if (F.phase === 'wait' && ok && F.t > 2) { F.phase = 'lift'; sayText('巡巡媽媽', '小翔，一、二、三，一起拉！'); }
     if (F.phase === 'lift' && hdist(M.root.position, V3(DOCK.x - 3.2, 0, DOCK.z)) < 2.5) F.phase = 'down';
     if (F.phase === 'down' && M.root.position.y < Math.max(PAD_Y, surfY(M.root.position)) + 8.5) {
-      M2.fall = null; ST.flying = false; pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.vel.set(0, 0, 0); flyUI();
-      sayText('小巡', '謝謝媽媽和小翔！我先充電、晾乾翅膀。'); return;
+      const crashed = F.crash; M2.fall = null; ST.flying = false; pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.vel.set(0, 0, 0); flyUI();
+      if (crashed) { M2.repair = true; MECH.q.unshift({ xiao: true }); sayText('小巡', '謝謝媽媽和小翔！'); later(2.2, () => sayText('修理員叔叔', '小巡的螺旋槳撞壞了，我來幫你換一個新的！')); }
+      else sayText('小巡', '謝謝媽媽和小翔！我先充電、晾乾翅膀。'); return;
     }
   } else if (F.phase === 'wait' && simClock - F.said > 9 && hdist(pos, F.p) > 12) { F.said = simClock; sayText('巡巡媽媽', F.who === 'mom' ? '飛到媽媽上面，按「吊籃」，和小翔一起把媽媽吊起來！' : '飛到小翔上面，按「吊籃」，和媽媽一起把小翔吊起來！'); }
   if (F.phase !== 'wait') {   // 兩條繩子
@@ -1809,6 +1817,7 @@ function step(dt) {
   const nx = pos.x + (ST.vel.x + env.wind * 4.5 * (ST.flying ? 1 : 0)) * dt, nz = pos.z + ST.vel.z * dt;
   pos.x = clamp(nx, -X_LIM, X_LIM); pos.z = clamp(nz, Z_MIN, Z_MAX);
   if (active && il > 0.3 && (nx !== pos.x || nz !== pos.z)) { const sea = nz > Z_MAX; ST.edgeMsg = sea ? '前面是大海，太遠了，往回飛吧' : '前面是高山，飛不過去了，往回飛吧'; ST.edgeUntil = simClock + 2; if (simClock > (ST.edgeSaid || -99) + 10) { ST.edgeSaid = simClock; say(sea ? 34 : 33); } }
+  const hitMtn = active && il > 0.3 && (nx !== pos.x || nz !== pos.z) && !(nz > Z_MAX) && Math.hypot(ST.vel.x, ST.vel.z) > 8;
   const ground = Math.max(terrainH(pos.x, pos.z), WATER_Y, env.flood > 0.01 ? floodY() : -9);
   if (ST.playing && ST.flying && !ST.done) ST.altT = clamp(ST.altT + liftDir * 7 * dt + ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 7 * dt + ST.usLift * 8 * dt, ALT_MIN, ALT_MAX);
   const onPad = hdist(pos, DOCK) < 6;
@@ -1817,6 +1826,12 @@ function step(dt) {
   if (!ST.flying && onPad) { pos.x = lerp(pos.x, DOCK.x, Math.min(1, dt * 3)); pos.z = lerp(pos.z, DOCK.z, Math.min(1, dt * 3)); }
   pos.y = lerp(pos.y, wantY, Math.min(1, dt * (ST.flying ? 2.5 : 1.6)));
   ST.landed = !ST.flying && pos.y - landY < 0.2 ? 1 : 0;
+  if (ST.mode === 2 && M2.day === 1 && ST.flying && ST.playing && !ST.done && !M2.fall && !M2.rth && !M2.shake) {   // 撞到山就掉下來
+    const hs = Math.hypot(ST.vel.x, ST.vel.z);
+    let crash = hitMtn;
+    if (!crash && hs > 7) { const k = 2.6 / hs, ah = terrainH(pos.x + ST.vel.x * k, pos.z + ST.vel.z * k); crash = ah > pos.y - 1.6 && ah > WATER_Y + 1; }
+    if (crash) { const k = 3 / Math.max(hs, 1); fallIn('xiao', V3(pos.x - ST.vel.x * k, 0, pos.z - ST.vel.z * k), true); }
+  }
   const alt = Math.max(0, pos.y - 2.75 - Math.max(onPad ? PAD_Y : terrainH(pos.x, pos.z), WATER_Y, env.flood > 0.01 ? floodY() : -9));
   const refill = (overRiver(pos.x, pos.z) || overPond(pos.x, pos.z)) && env.flood < 0.1 && ST.tank < 0.999 && !ST.carry && active && alt <= 6.5;
   const bob = ST.flying ? Math.sin(t * 3) * 0.25 * clamp(alt / 2, 0, 1) : 0;
@@ -1825,7 +1840,9 @@ function step(dt) {
   const sp = Math.hypot(ST.vel.x, ST.vel.z);
   if (sp > 1.5 && !ctrl.us) { let d = Math.atan2(ST.vel.x, ST.vel.z) - ST.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); ST.yaw += d * Math.min(1, dt * 6); }
   R.root.rotation.y = ST.yaw; R.body.rotation.set(clamp(sp * 0.02, 0, 0.3), 0, env.wind * (-0.2 + Math.sin(t * 11) * 0.1) * (1 - ST.landed));
-  ST.spin = lerp(ST.spin || 0, ST.flying ? 32 : 0, Math.min(1, dt * 2)); ST.rot = (ST.rot || 0) + ST.spin * dt; R.rotors.forEach((b, i) => { b.rotation.y = ST.rot + i; });
+  const downX = ST.mode === 2 && M2.fall && M2.fall.who === 'xiao' && M2.fall.crash;
+  if (downX) R.body.rotation.z = M2.fall.phase === 'wait' ? 0.5 * sm(0, 0.9, M2.fall.t) : 0.25;
+  ST.spin = lerp(ST.spin || 0, ST.flying && !downX ? 32 : 0, Math.min(1, dt * 2)); ST.rot = (ST.rot || 0) + ST.spin * dt; R.rotors.forEach((b, i) => { b.rotation.y = ST.rot + i; });
   const blink = (t % 3.7) < 0.12 ? 0.15 : 1; R.eyes.forEach(e => e.scale.set(0.26, 0.26 * blink, 0.26));
   R.eyeM.color.set(ST.done || hearts.length ? 0xff7fa8 : 0x7ff0ff);
   R.water.scale.y = Math.max(0.02, ST.tank * 0.9); R.water.position.y = -2.2 + ST.tank * 0.45;
@@ -2032,7 +2049,8 @@ function step(dt) {
   mp = m2Mom(mp, dt);
   if (ST.landed > 0 && hdist(pos, DOCK) < 3.5) mp.lerp(MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0)), ST.landed);
   if (!M2.fall) mp = momRoute(mp);
-  M.root.position.lerp(mp, Math.min(1, dt * (towRope ? 3 : 2)));
+  if (ST.mode === 2 && M2.fall && M2.fall.who !== 'mom') { const dv = mp.clone().sub(M.root.position), dl = dv.length(), mx = (M2.fall.phase === 'wait' ? 22 : 11) * dt; M.root.position.add(dl > mx ? dv.multiplyScalar(mx / dl) : dv.multiplyScalar(Math.min(1, dt * 2))); }   // 救人的時候慢慢飛，看得清楚
+  else M.root.position.lerp(mp, Math.min(1, dt * (towRope ? 3 : 2)));
   if (ST.mode === 2 && M2.fall && M2.fall.who === 'mom') M.root.position.copy(mp);   // 在水裡漂、被吊著走
   xiangStep(dt, t);
   if (towRope) ropeTo(M.root.position.clone().add(V3(0, -4.4, 0)), boat2.localToWorld(V3(0, 0.9, 3)));
