@@ -165,7 +165,7 @@ body.us .say{bottom:clamp(150px,33%,240px)}
       <button class="mini" id="ctrlBtn" type="button"><span class="lg">搖桿：</span><span id="ctrlTxt">美國手</span></button>
       <button class="mini" id="mapBtn" type="button" hidden>地圖</button>
       <button class="mini" id="voiceBtn" type="button" aria-pressed="true">聲音：開</button>
-      <div class="meters"><span class="tankBox">水箱 <span class="bar"><i id="tank"></i></span></span><span class="batBox" id="batBox" style="display:none"><span class="bl">小巡</span><span class="bar sm"><i id="batX"></i></span><span class="bl">媽媽</span><span class="bar sm"><i id="batM"></i></span><span class="bl">小翔</span><span class="bar sm"><i id="batF"></i></span><span class="sig" id="sig" title="信號">▂▄▆█</span></span> <span id="clock">0:00</span> <span class="starN">★ <b id="starN">0</b>/12</span></div>
+      <div class="meters"><span class="tankBox">水箱 <span class="bar"><i id="tank"></i></span></span><span class="batBox" id="batBox" style="display:none"><span class="bl">小巡</span><span class="bar sm"><i id="batX"></i></span><span class="bl">媽媽</span><span class="bar sm"><i id="batM"></i></span><span class="bl">小翔</span><span class="bar sm"><i id="batF"></i></span><span class="sig" id="sig" title="信號">▂▄▆█</span></span> <span id="clock" hidden>0:00</span> <span class="starN">★ <b id="starN">0</b>/12</span></div>
     </div>
     <div class="say" id="say"></div>
     <div class="title" id="title"><b id="titleB"></b><span id="titleS"></span></div>
@@ -1156,42 +1156,70 @@ function mechBuild() {
   MECH = { B, arm, wr, beam, home, yaw0, q: [], job: null, saidAt: -99, first: true, yaw: yaw0, vel: V3(0, 0, 0), flying: false };
 }
 function mechReset() { if (!MECH) return; const K = MECH; K.q.length = 0; K.job = null; K.first = true; K.flying = false; K.vel.set(0, 0, 0); K.B.root.position.copy(K.home); K.yaw = K.yaw0; K.B.root.rotation.set(0, K.yaw0, 0); K.beam.visible = false; }
+const waitFix = who => !!MECH && ((MECH.job && MECH.job.o.who === who) || MECH.q.some(o => o.who === who));   // 等大機小翔修好才出門
+const mechTarget = o => o.who === 'xiao' ? R.root.position : o.who === 'mom' ? M.root.position : o.who === 'xiang' ? XI.root.position : o.root.position;
+function mechRoute(tg) {   // 進出大機庫走前面的大門，不穿牆；在外面要經過大機庫就先飛高，從屋頂上面過去
+  const K = MECH, p = K.B.root.position, below = (x, z, y) => inHangar(x, z, 0) && y < HG.floor + archH(x) - 0.5;
+  const pin = below(p.x, p.z, p.y), tin = below(tg.x, tg.z, tg.y);
+  const over = T => {
+    if (pin || below(T.x, T.z, T.y)) return T;
+    for (let u = 0.1; u <= 1.001; u += 0.15) { const x = p.x + (T.x - p.x) * u, z = p.z + (T.z - p.z) * u; if (inHangar(x, z, -4)) { const top = HG.floor + HG.h + 4; if (p.y < top - 1.5) return V3(p.x, top, p.z); T.y = Math.max(T.y, top); break; } }
+    return T;
+  };
+  if (K.gate) { const G = K.gate; if (p.distanceTo(G.pts[G.i]) < 1.6) { if (G.i === 0) G.i = 1; else K.gate = null; } if (K.gate) return over(G.pts[G.i].clone()); }
+  if (pin !== tin) {
+    const dx = clamp(pin ? p.x : tg.x, HG.x - HG.hw + 7, HG.x + HG.hw - 7), dIn = V3(dx, HG.floor + 4.2, HG.z + HG.hd - 2), dOut = V3(dx, HG.floor + 4.2, HG.z + HG.hd + 6);
+    K.gate = { pts: pin ? [dIn, dOut] : [dOut, dIn], i: 0 }; return over(K.gate.pts[0].clone());
+  }
+  if (tin) { tg.y = Math.min(tg.y, HG.floor + archH(tg.x) - 2.2); return tg; }
+  return over(tg);
+}
 function mechStep(dt) {
   if (!MECH) return;
   const K = MECH, t = simClock, B = K.B, p = B.root.position;
   B.leds.forEach((m, i) => m.color.setHSL((i / B.leds.length + t * 0.3) % 1, 0.9, 0.62));
   K.beam.visible = false;
-  // 隔天：大機小翔也一起去海邊的水上樂園玩
   const trip = ST.mode === 2 && M2.day === 2 && (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'over');
-  if (trip || K.flying) {
-    let tg = trip ? R.root.position.clone().add(V3(-12 + Math.sin(t * 0.7) * 3, 7, 7)) : K.home.clone().add(V3(0, 0.02, 0));
-    if (trip && inHangar(tg.x, tg.z, -2)) tg.y = Math.max(tg.y, HG.floor + archH(tg.x) - 3);
-    if (trip) tg.y = Math.max(tg.y, Math.max(terrainH(tg.x, tg.z), WATER_Y) + 4);
-    const d = tg.clone().sub(p), dl = d.length(); K.vel.lerp(d.clone().multiplyScalar(Math.min(1, 16 / Math.max(dl, 0.001)) * (dl > 1 ? 1 : dl)), Math.min(1, dt * 2.5));
-    p.addScaledVector(K.vel, dt); K.flying = trip || dl > 0.3;
-    if (Math.hypot(K.vel.x, K.vel.z) > 1) K.yaw = Math.atan2(-K.vel.x, -K.vel.z);
-    B.root.rotation.set(0, K.yaw, 0); B.props.forEach((b, i) => { b.rotation.y = t * 30 + i; }); B.discs.forEach(c => { c.visible = true; });
-    if (!K.flying) { p.copy(K.home); K.yaw = K.yaw0; B.root.rotation.set(0, K.yaw0, 0); B.discs.forEach(c => { c.visible = false; }); }
-    return;
+  if (!trip && !K.job && K.q.length && ST.mode === 2) { const i = K.q.findIndex(o => o.who || o.state === 'parked'); if (i >= 0) K.job = { o: K.q.splice(i, 1)[0], t: 0 }; }   // 無人機停進機庫後才去修
+  const J = trip ? null : K.job;
+  // 要去哪裡：隔天跟著大家去水上樂園；要修誰，就飛到誰的旁邊；沒事就回大機庫停好
+  let tg, tp = null, near = false;
+  if (trip) { tg = R.root.position.clone().add(V3(-12 + Math.sin(t * 0.7) * 3, 7, 7)); tg.y = Math.max(tg.y, Math.max(terrainH(tg.x, tg.z), WATER_Y) + 4); if (inHangar(tg.x, tg.z, -3)) tg.y = Math.max(tg.y, HG.floor + archH(tg.x) + 3); }
+  else if (J) {
+    tp = mechTarget(J.o).clone();
+    if (!J.dir) { const d = V3(p.x - tp.x, 0, p.z - tp.z); if (d.lengthSq() < 0.01) d.set(1, 0, 0); J.dir = d.normalize(); }
+    tg = tp.clone().addScaledVector(J.dir, J.o.who === 'mom' ? 6.5 : J.o.who ? 4.4 : 3.6); tg.y = tp.y + (J.o.who === 'mom' ? 2.6 : 2.0);
+    const raw = tg.clone(); if (inHangar(raw.x, raw.z, 0)) raw.y = Math.min(raw.y, HG.floor + archH(raw.x) - 2.2);
+    tg = mechRoute(raw.clone()); near = p.distanceTo(raw) < 1.5;
+  } else { tg = K.home.clone(); if (hdist(p, K.home) > 0.8) tg.y += 3; tg = mechRoute(tg); }
+  const d = tg.clone().sub(p), dl = d.length(), parked = !trip && !J && hdist(p, K.home) < 0.35 && Math.abs(p.y - K.home.y) < 0.35;
+  if (parked) { p.copy(K.home); K.vel.set(0, 0, 0); }
+  else {
+    const vmax = inHangar(p.x, p.z, 0) ? 7 : 14;
+    K.vel.lerp(d.clone().multiplyScalar(Math.min(1, vmax / Math.max(dl, 0.001))), Math.min(1, dt * 3));
+    p.addScaledVector(K.vel, dt);
   }
-  B.discs.forEach(c => { c.visible = false; });
-  if (!K.job && K.q.length && ST.mode === 2) K.job = { o: K.q.shift(), t: 0 };
-  const J = K.job;
-  if (J) {
-    const tp = (J.o.xiao ? R.root.position : J.o.root.position).clone();
-    const want = Math.atan2(-(tp.x - p.x), -(tp.z - p.z)); let dy = want - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 4); B.root.rotation.y = K.yaw;
-    J.t += dt; K.wr.rotation.z = Math.sin(J.t * 14) * 0.9; K.arm.rotation.x = Math.sin(J.t * 3) * 0.12;
-    const tip = K.wr.localToWorld(V3(0, 0, -0.62));
-    if (J.t > 0.35) { K.beam.visible = true; hsPut(K.beam, tip, tp.clone().add(V3(0, 0.5, 0))); K.beam.material.opacity = 0.35 + 0.3 * Math.abs(Math.sin(J.t * 10)); }
-    if (!J.o.xiao && J.o.state === 'home' && J.o.anim > 0.5) J.o.body.rotation.z = Math.sin(J.t * 20) * 0.04;
-    if (J.o.xiao && J.t > 3.5) { K.job = null; M2.repair = false; heartAt(R.root.position.clone().add(V3(0, 2.5, 0))); sayText('大機小翔', '換好新的螺旋槳了！小巡可以再飛了！'); return; }
-    if (!J.o.xiao && J.t > (K.q.length > 4 ? 0.8 : 1.6)) {
-      J.o.body.rotation.z = 0; heartAt(J.o.root.position.clone().add(V3(0, 2.2, 0)));
-      if (K.first) { K.first = false; K.saidAt = t; sayText('大機小翔', '我是小翔的媽媽，大機小翔！我停在大機庫裡，救回來的無人機我來修好！'); }
-      else if (t - K.saidAt > 25) { K.saidAt = t; sayText('大機小翔', ['修好了！又可以飛了！', '這台修好了，謝謝小巡！', '螺旋槳換好了，電池也充好了！'][Math.floor(t) % 3]); }
-      K.job = null;
-    }
-  } else { let dy = K.yaw0 - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 2); B.root.rotation.y = K.yaw; K.wr.rotation.z *= 0.9; }
+  K.flying = !parked;
+  if (near && tp) { const want = Math.atan2(-(tp.x - p.x), -(tp.z - p.z)); let dy = want - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 4); }
+  else if (Math.hypot(K.vel.x, K.vel.z) > 1) { const want = Math.atan2(-K.vel.x, -K.vel.z); let dy = want - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 5); }
+  else if (parked) { let dy = K.yaw0 - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 3); }
+  B.root.rotation.set(0, K.yaw, 0);
+  B.props.forEach((b, i) => { b.rotation.y = K.flying ? t * 30 + i : i; }); B.discs.forEach(c => { c.visible = K.flying; });
+  if (!J || !near) { K.wr.rotation.z *= 0.9; return; }
+  // 到了旁邊：伸出修理手臂修一修
+  J.t += dt; K.wr.rotation.z = Math.sin(J.t * 14) * 0.9; K.arm.rotation.x = Math.sin(J.t * 3) * 0.12;
+  const tip = K.wr.localToWorld(V3(0, 0, -0.62));
+  if (J.t > 0.3) { K.beam.visible = true; hsPut(K.beam, tip, tp.clone().add(V3(0, J.o.who === 'mom' ? 1.5 : 0.5, 0))); K.beam.material.opacity = 0.35 + 0.3 * Math.abs(Math.sin(J.t * 10)); }
+  if (!J.o.who && J.o.state === 'home' && J.o.anim > 0.5) J.o.body.rotation.z = Math.sin(J.t * 20) * 0.04;
+  const need = J.o.who === 'xiao' ? 3 : J.o.who ? 2.4 : (K.q.length > 4 ? 0.8 : 1.6);
+  if (J.t < need) return;
+  K.job = null; heartAt(tp.clone().add(V3(0, J.o.who === 'mom' ? 5 : 2.4, 0)));
+  if (J.o.who === 'xiao') { M2.repair = false; sayText('大機小翔', J.o.water ? '小巡修好了，翅膀也擦乾了！可以再飛了！' : '換好新的螺旋槳了！小巡可以再飛了！'); return; }
+  if (J.o.who === 'mom') { sayText('大機小翔', '巡巡媽媽修好了，翅膀也擦乾了！'); return; }
+  if (J.o.who === 'xiang') { sayText('大機小翔', '小翔，媽媽幫你修好了！翅膀也擦乾了！'); return; }
+  J.o.body.rotation.z = 0;
+  if (K.first) { K.first = false; K.saidAt = t; sayText('大機小翔', '我是小翔的媽媽，大機小翔！救回來的無人機，我飛過去一台一台修好！'); }
+  else if (t - K.saidAt > 25) { K.saidAt = t; sayText('大機小翔', ['修好了！又可以飛了！', '這台修好了，謝謝小巡！', '螺旋槳換好了，電池也充好了！'][Math.floor(t) % 3]); }
 }
 /* ---------- 場景二：50 台無人機大救援 ---------- */
 const M2 = { list: [], slots: [], saved: 0, momSaved: 0, momNext: 25, momJob: null, said: {}, half: false, cRope: null };
@@ -1310,7 +1338,7 @@ function m2Hook() {
 }
 function m2Hint() {
   if (M2.day === 2) return seaWord(M2.sea === 'night' ? '晚上了，大家在大機庫裡睡覺…' : M2.sea === 'ready' ? '按「起飛」，修好的無人機會跟著小巡一起出發' : M2.sea === 'go' ? '帶大家飛到海邊的綠色圓圈' : '在海上和大家一起飛吧！');
-  if (M2.repair) return '大機小翔正在用修理手臂幫小巡換新的螺旋槳…';
+  if (M2.repair) return '大機小翔飛過來幫小巡修理了…';
   if (M2.fall) { const F = M2.fall; return F.who === 'xiao' ? (F.crash ? '小巡撞到山掉下來了！媽媽和小翔正一起用繩子把它吊回家' : '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家') : F.who === 'xiao' ? '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家' : F.phase === 'wait' ? `${F.who === 'mom' ? '媽媽' : '小翔'}掉到水裡了！飛到上面按「吊籃」，和${F.who === 'mom' ? '小翔' : '媽媽'}一起吊起來` : `一起把${F.who === 'mom' ? '媽媽載回大機庫' : '小翔載回小巡家旁邊的藍色停機坪'}，再按「吊籃」放下來`; }
   if (M2.rth) return '電快沒了，小巡正在自動飛回家充電…';
   if (!ST.flying && hdist(pos, DOCK) < 3.5 && M2.bat < 99.5) return `小巡充電中 ${Math.floor(M2.bat)}%，充到 30% 以上就能再起飛`;
@@ -1478,7 +1506,7 @@ function xiangStep(dt, t) {
   if (M2.day === 1 && !ST.done && ST.playing) {
     if (X.landed && hdist(p, home) < 2) X.bat = Math.min(100, X.bat + 8 * dt);
     else if (!X.landed) X.bat = Math.max(0, X.bat - (X.job && X.job.phase === 'carry' ? 0.3 : 0.2) * dt);
-    if (X.state === 'home' && X.landed && X.bat >= 99.5) { X.state = 'ok'; xiangSay('充飽電了，我再去幫忙找！'); }
+    if (X.state === 'home' && X.landed && X.bat >= 99.5 && !waitFix('xiang')) { X.state = 'ok'; xiangSay('充飽電了，我再去幫忙找！'); }
     if (X.state === 'ok' && X.bat <= 0 && !X.job && !M2.fall && isWet(p)) fallIn('xiang', p);
     if (X.state === 'ok' && X.bat < 12 && !X.job) {
       const gy = terrainH(p.x, p.z);
@@ -1568,8 +1596,8 @@ function fallHook() {   // 小巡按「吊籃」：一起吊起來／放到家
   }
   const atHome = F.who === 'mom' ? (inHangar(pos.x, pos.z, -4) || hdist(pos, MOM_PAD) < 10) : hdist(pos, XP) < 10;
   if (!atHome) { sayText('巡巡媽媽', F.who === 'mom' ? '把媽媽載回大機庫，再按「吊籃」放下來。' : '把小翔載回小巡家旁邊的藍色停機坪，再按「吊籃」放下來。'); return; }
-  if (F.who === 'mom') { M2.momState = 'home'; M2.momBat = Math.max(M2.momBat, 15); sayText('巡巡媽媽', '謝謝小巡和小翔！我先去充電，晾乾翅膀。'); }
-  else { XI.state = 'home'; XI.bat = Math.max(XI.bat, 15); XI.root.position.set(XP.x, XP_TOP, XP.z); sayText('小翔', '謝謝小巡和媽媽！我先在停機坪充電。'); }
+  if (F.who === 'mom') { M2.momState = 'home'; M2.momBat = Math.max(M2.momBat, 15); MECH.q.unshift({ who: 'mom' }); sayText('巡巡媽媽', '謝謝小巡和小翔！我先去充電，晾乾翅膀。'); }
+  else { XI.state = 'home'; XI.bat = Math.max(XI.bat, 15); MECH.q.unshift({ who: 'xiang' }); XI.root.position.set(XP.x, XP_TOP, XP.z); sayText('小翔', '謝謝小巡和媽媽！我先在停機坪充電。'); }
   M2.fall = null; ST.carry = M2.cargo.length ? 'drone' : null;
 }
 function fallStep(dt) {
@@ -1584,8 +1612,8 @@ function fallStep(dt) {
     if (F.phase === 'lift' && hdist(M.root.position, V3(DOCK.x - 3.2, 0, DOCK.z)) < 2.5) F.phase = 'down';
     if (F.phase === 'down' && M.root.position.y < Math.max(PAD_Y, surfY(M.root.position)) + 8.5) {
       const crashed = F.crash; M2.fall = null; ST.flying = false; pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.vel.set(0, 0, 0); flyUI();
-      if (crashed) { M2.repair = true; MECH.q.unshift({ xiao: true }); sayText('小巡', '謝謝媽媽和小翔！'); later(2.2, () => sayText('大機小翔', '小巡的螺旋槳撞壞了，我用修理手臂幫你換一個新的！')); }
-      else sayText('小巡', '謝謝媽媽和小翔！我先充電、晾乾翅膀。'); return;
+      if (crashed) { M2.repair = true; MECH.q.unshift({ who: 'xiao' }); sayText('小巡', '謝謝媽媽和小翔！'); later(2.2, () => sayText('大機小翔', '小巡的螺旋槳撞壞了，我飛過去幫你換一個新的！')); }
+      else { M2.repair = true; MECH.q.unshift({ who: 'xiao', water: true }); sayText('小巡', '謝謝媽媽和小翔！'); later(2.2, () => sayText('大機小翔', '小巡泡到水了，我飛過去幫你修一修、擦乾！')); } return;
     }
   } else if (F.phase === 'wait' && simClock - F.said > 9 && hdist(pos, F.p) > 12) { F.said = simClock; sayText('巡巡媽媽', F.who === 'mom' ? '飛到媽媽上面，按「吊籃」，和小翔一起把媽媽吊起來！' : '飛到小翔上面，按「吊籃」，和媽媽一起把小翔吊起來！'); }
   if (F.phase !== 'wait') {   // 兩條繩子
@@ -1599,7 +1627,10 @@ function m2Power(dt) {
   if (day1) {
     // 小巡：飛的時候用電，載東西用得多；停在自己家（白色圓頂）就充電；剩 12% 自動飛回家
     if (!ST.flying && hdist(pos, DOCK) < 3.5) M2.bat = Math.min(100, M2.bat + 7 * dt);
-    else if (ST.flying && !M2.fall) M2.bat = Math.max(0, M2.bat - (0.42 + 0.12 * M2.cargo.length) * dt);
+    else if (ST.flying && !M2.fall) {   // 慢慢用電；飛很快、載很多台、飛很高或颳風的時候，電會用得快一點
+      const spd = Math.hypot(ST.vel.x, ST.vel.z) / SPEED_MAX, high = clamp((ST.altT - 12) / 18, 0, 1);
+      M2.bat = Math.max(0, M2.bat - (0.16 + 0.1 * M2.cargo.length + 0.14 * spd + 0.08 * high + 0.1 * (env.wind || 0)) * dt);
+    }
     if (ST.flying && M2.bat <= 25 && M2.bat > 12 && !M2.warned) { M2.warned = true; sayText('巡巡媽媽', '小巡快沒電了，記得回家充電喔。'); }
     if (M2.bat > 40) M2.warned = false;
     if (ST.flying && M2.bat <= 12 && !M2.rth) { M2.rth = true; sayText('小巡', '我快沒電了，先自己飛回家充電！'); }
@@ -1609,7 +1640,7 @@ function m2Power(dt) {
     if (momOnPad) M2.momBat = Math.min(100, M2.momBat + 6 * dt);
     else if (M2.momState !== 'down') M2.momBat = Math.max(0, M2.momBat - (M2.momJob && M2.momJob.phase === 'carry' ? 0.42 : 0.3) * dt);
     if (M2.momState === 'ok' && M2.momBat <= 0 && !M2.momJob && !M2.fall && isWet(mpos)) fallIn('mom', mpos);
-    if (M2.momState === 'home' && momOnPad && M2.momBat >= 99.5) { M2.momState = 'ok'; sayText('巡巡媽媽', '充飽電了！我可以再出去幫忙。'); }
+    if (M2.momState === 'home' && momOnPad && M2.momBat >= 99.5 && !waitFix('mom')) { M2.momState = 'ok'; sayText('巡巡媽媽', '充飽電了！我可以再出去幫忙。'); }
   }
   // 分電：飛到沒電的媽媽或小翔旁邊，按住「充電」
   const mom = M2.momState === 'down' && hdist(pos, M.root.position) < 11, fr = XI.state === 'down' && hdist(pos, XI.root.position) < 11;
@@ -1674,9 +1705,9 @@ function m2Step(dt, t) {
     } else if (o.state === 'parked') { const hp = 0.32 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
   if (M2.saved >= 50 && !ST.done && M2.day === 1 && !(MECH && (MECH.job || MECH.q.length))) {
-    ST.done = true; say(43); later(3.2, () => sayText('大機小翔', '全部都修好了！明天我們大家一起去海邊的水上樂園玩！')); const sec = Math.round(ST.time), st = sec < 600 ? 3 : sec < 900 ? 2 : 1;
+    ST.done = true; say(43); later(3.2, () => sayText('大機小翔', '全部都修好了！明天我們大家一起去海邊的水上樂園玩！')); const st = 3;   // 不計時，救完就是三顆星
     $('stars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
-    $('endText').textContent = `50 台無人機全部救回來了！你用了 ${Math.floor(sec / 60)} 分 ${sec % 60} 秒，其中巡巡媽媽幫忙救了 ${M2.momSaved} 台。`;
+    $('endText').textContent = `50 台無人機全部救回來了！其中巡巡媽媽幫忙救了 ${M2.momSaved} 台。`;
     later(0.05, () => { $('mission').innerHTML = '任務完成！<small>50 台無人機都回到機庫了</small>'; });
     later(4.6, m2Night);
   }
@@ -1697,7 +1728,7 @@ function m2Morning() {
   M.root.position.copy(MOM_PAD).add(V3(0, 2.75 * 1.45 + 0.1, 0)); M2.momJob = null;
   M2.list.forEach(o => { if (o.state === 'home') { o.state = 'parked'; o.root.position.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(d => { d.visible = false; }); } o.eyeM.color.set(0x44ff88); });
   envT.night = 0; ST.done = false; M2.sea = 'ready'; M2.playT = 0;
-  M2.bat = 100; M2.momBat = 100; M2.momState = 'ok'; M2.rth = false; xiangReset();   // 睡了一晚，大家都充飽電了
+  M2.bat = 100; M2.momBat = 100; M2.momState = 'ok'; M2.rth = false; xiangReset(); mechReset();   // 睡了一晚，大家都充飽電了
   showTitle('隔天早上', seaWord('帶修好的無人機去海邊飛')); later(2.6, () => say(45)); later(7, () => sayText('巡巡媽媽', '修好的無人機都是防水的，今天一起去海邊的水上樂園玩水吧！')); later(11, () => sayText('大機小翔', '我也要去！小翔，我們一起飛！'));
   $('mission').innerHTML = seaWord('隔天・帶大家去海邊飛<small>按「起飛」，修好的無人機會跟著小巡</small>');
 }
@@ -2175,9 +2206,9 @@ function step(dt) {
   if (k === 'home' && hdist(pos, DOCK) < 6 && ST.flying && !ST.ev.padSaid) { ST.ev.padSaid = true; say(25); }
   if (k === 'home' && ST.landed >= 1 && hdist(pos, DOCK) < 3.5 && !ST.done) {
     ST.done = true; say(16); dome.visible = true; dome.scale.set(1, 0.92, 1);
-    const sec = Math.round(ST.time), st = sec < 720 ? 3 : sec < 1020 ? 2 : 1;
+    const st = 3;   // 不計時
     $('stars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
-    $('endText').textContent = `七關全部完成！你用了 ${Math.floor(sec / 60)} 分 ${sec % 60} 秒：救了小猴子、撲滅森林大火、救出屋頂上的人、躲過大風、送回鳥巢、找到登山客、地震後照亮現場，還拿回風箏、救了湖中的小狗、撲滅農場的火、把漁船拖回港口。一路上找到 ${ST.starN} 顆星星（共 12 顆）。`;
+    $('endText').textContent = `七關全部完成！你救了小猴子、撲滅森林大火、救出屋頂上的人、躲過大風、送回鳥巢、找到登山客、地震後照亮現場，還拿回風箏、救了湖中的小狗、撲滅農場的火、把漁船拖回港口。一路上找到 ${ST.starN} 顆星星（共 12 顆）。`;
     $('mission').innerHTML = '任務完成！<small>小巡和媽媽回機庫休息了</small>';
     setTimeout(() => { $('end').style.display = 'flex'; }, 2200);
   }
