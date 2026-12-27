@@ -453,7 +453,7 @@ function setLand(desert) {
   LEAF.color.setHex(desert ? 0x5f9a3e : 0x3a9252); LEAF2.color.setHex(desert ? 0x3f7a30 : 0x22683e);
   LAND.forest.visible = !desert; LAND.cacti.forEach(o => { o.visible = desert; });
   if (desert && !desBuilt) buildDesert();
-  DES.visible = desert;
+  DES.visible = desert; parkShow();
   const rf = LAND.hgRoof; if (rf) { rf.map = desert ? STRIPE : null; rf.color.setHex(desert ? 0xffffff : 0xdff1f6); rf.opacity = desert ? 0.5 : 0.26; rf.needsUpdate = true; }
 }
 
@@ -843,7 +843,7 @@ function resetWorld() {
   dome.visible = false; hearts.forEach(h => scene.remove(h.s)); hearts.length = 0;
   SMOKE.forEach(o => { o.on = false; o.s.visible = false; }); dropS.forEach((d, k) => { d.on = false; dropPos[k * 3 + 1] = -999; });
   $('end').style.display = 'none'; timers.length = 0;
-  m2Reset(); $('mapBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; $('spray').classList.remove('charge'); document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; document.querySelector('.meters').classList.toggle('small', ST.mode === 2); $('batBox').style.display = ST.mode === 2 ? '' : 'none'; $('mapOv').style.display = 'none';
+  m2Reset(); parkShow(); $('mapBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; $('spray').classList.remove('charge'); document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; document.querySelector('.meters').classList.toggle('small', ST.mode === 2); $('batBox').style.display = ST.mode === 2 ? '' : 'none'; $('mapOv').style.display = 'none';
   FARM_FIRES.forEach(f => { f.hp = 0; f.g.visible = false; }); ST.side = { kite: false, dog: false }; ST.starN = 0; ST.edgeUntil = 0; ST.edgeSaid = -99;
   STARS.forEach(o => { o.got = false; o.g.visible = true; }); $('starN').textContent = 0; boat2.position.copy(BOAT2_START); boat2.rotation.set(0, -2.2, 0);
 }
@@ -862,7 +862,7 @@ function say(i) {
   if (voiceOn && actx && vbufs[i]) { if (curSrc) try { curSrc.stop(); } catch (e) {} const s = actx.createBufferSource(); s.buffer = vbufs[i]; s.connect(actx.destination); s.start(); curSrc = s; }
 }
 /* 新的話用裝置的語音唸出來：每個角色的聲音高低、快慢都不一樣 */
-const TALK = { '巡巡媽媽': [0.95, 0.95], '小巡': [1.45, 1.08], '小翔': [1.85, 1.2], '修理員叔叔': [0.6, 0.92] };
+const TALK = { '巡巡媽媽': [0.95, 0.95], '小巡': [1.45, 1.08], '小翔': [1.85, 1.2], '大機小翔': [1.25, 1.0] };
 let zhVoice = null;
 function pickVoice() {
   try { const vs = speechSynthesis.getVoices(); zhVoice = vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /zh[-_](HK|CN)|cmn/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null; } catch (e) {}
@@ -922,7 +922,7 @@ function overWater() { return overRiver(pos.x, pos.z) || overPond(pos.x, pos.z) 
 function flyUI() { const b = $('fly'); b.textContent = ST.flying ? '降落' : '起飛'; b.classList.toggle('land', ST.flying); }
 function toggleFly() {
   if (!ST.playing || ST.done || ST.ev.docked) return;
-  if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.repair) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('修理員叔叔', '等一下喔，我還在幫小巡換螺旋槳！'); } return; }
+  if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.repair) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('大機小翔', '等一下喔，我還在幫小巡換螺旋槳！'); } return; }
   if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.bat < 30) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('巡巡媽媽', `小巡還在充電（${Math.floor(M2.bat)}%），充到 30% 以上才能起飛喔。`); } return; }
   if (!ST.flying) { ST.flying = true; ST.altT = Math.max(ST.altT, 6); }
   else { if (overWater()) { if (ST.mode === 2 && M2.day === 1 && !M2.fall) fallIn('xiao', pos); else say(24); return; } ST.flying = false; }
@@ -1074,10 +1074,34 @@ function buildDesert() {
       if (dr() < 0.5) { const aw = put(B1, awnM[Math.floor(dr() * 3)], 0, 2.25, d / 2 + 0.6, 1.8, 0.12, 1.2); aw.rotation.x = 0.3; }
     }
   }
+  // 小巡和小翔一起住的帳篷（在兩個停機坪後面）
+  const tentM = std(0xf08a3c, { side: THREE.DoubleSide }), tentM2 = std(0xfff1d6, { side: THREE.DoubleSide });
+  const tent = (x, z, w, h, d, yaw, label) => {
+    const g = new THREE.Group(), y = terrainH(x, z); g.position.set(x, y, z); g.rotation.y = yaw; DES.add(g);
+    const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath();
+    const body = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }), tentM); body.position.z = -d / 2; body.castShadow = true; g.add(body);
+    for (const k of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.4, Math.hypot(w / 2, h) + 0.05, d + 0.1), tentM2); st.position.set(k * w / 4, h / 2, 0); st.rotation.z = k * Math.atan2(w / 2, h); g.add(st); }
+    const ds = new THREE.Shape(); ds.moveTo(-w * 0.22, 0); ds.lineTo(w * 0.22, 0); ds.lineTo(0, h * 0.62); ds.closePath();
+    const door = new THREE.Mesh(new THREE.ShapeGeometry(ds), std(0x3a2417, { side: THREE.DoubleSide })); door.position.z = d / 2 + 0.03; g.add(door);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), std(0x6a4a30)); pole.position.set(0, h + 1.1, d / 2 - 0.2); g.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), std(0x3fa0e0, { side: THREE.DoubleSide })); flag.position.set(0.66, h + 1.9, d / 2 - 0.2); g.add(flag);
+    if (label) { const t2 = canvasTex(512, 128, (c, W, H) => { c.fillStyle = '#163a34'; c.beginPath(); c.roundRect(4, 4, W - 8, H - 8, 26); c.fill(); c.fillStyle = '#ffe9b0'; c.font = 'bold 60px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, W / 2, H / 2 + 3); });
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.35), new THREE.MeshBasicMaterial({ map: t2, transparent: true })); sg.position.set(0, h * 0.78, d / 2 + 0.15); g.add(sg); }
+  };
+  tent(DOCK.x + 4, DOCK.z - 9.5, 9, 6, 6, 0, '小巡和小翔的家');
+}
+const STRIPE = canvasTex(512, 64, (c, w, h) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#fff1d6' : '#f08a3c'; c.fillRect(i * w / 16, 0, w / 16 + 1, h); } });
+const PARK = new THREE.Group(); PARK.visible = false; scene.add(PARK);
+let parkBuilt = false;
+function buildPark() {
+  parkBuilt = true;
+  let a = 9173; const dr = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  const add = (geo, mat, x, y, z, sh = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (sh) m.castShadow = true; m.receiveShadow = true; PARK.add(m); return m; };
+  const B1 = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10), CONE = new THREE.ConeGeometry(1, 1, 10);
   // 海邊的水上樂園（防水的無人機隔天可以來玩）
   const shore = x => { for (let z = 74; z < 104; z += 0.5) if (terrainH(x, z) < WATER_Y + 0.15) return z; return 92; };
   const red = std(0xe8463a), yel = std(0xffcf3a), blu = std(0x2f8fe0), grn = std(0x4cc06a), wht = std(0xffffff), steelD = std(0x8a96a0);
-  const tube = (pts, mat) => { const c = new THREE.CatmullRomCurve3(pts); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 64, 0.75, 10, false), mat); m.castShadow = true; DES.add(m); };
+  const tube = (pts, mat) => { const c = new THREE.CatmullRomCurve3(pts); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 64, 0.75, 10, false), mat); m.castShadow = true; PARK.add(m); };
   for (const [tx, col1, col2] of [[-4, red, yel], [30, blu, grn]]) {
     const sz = shore(tx), bz = sz - 9, by = terrainH(tx, bz), top = by + 11;
     for (const [px, pz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) add(CYL, steelD, tx + px, by + 5.5, bz + pz).scale.set(0.22, 11, 0.22);
@@ -1100,78 +1124,74 @@ function buildDesert() {
     add(B1, wht, x + 1.4, y + 0.35, z + 0.6, 0.9, 0.2, 2.0).rotation.x = 0.15;
   }
   const tex = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#2f8fe0'; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 30); c.fill(); c.strokeStyle = '#ffcf3a'; c.lineWidth = 10; c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 84px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('水上樂園', w / 2, h / 2 + 4); });
-  { const x = 13, z = shore(13) - 8, y = terrainH(x, z); for (const sx of [-4, 4]) add(CYL, steelD, x + sx, y + 3, z).scale.set(0.2, 6, 0.2); const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.8), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); sg.position.set(x, y + 5.6, z); sg.rotation.y = Math.PI; DES.add(sg); }
-  // 小巡和小翔一起住的帳篷（在兩個停機坪後面）
-  const tentM = std(0xf08a3c, { side: THREE.DoubleSide }), tentM2 = std(0xfff1d6, { side: THREE.DoubleSide });
-  const tent = (x, z, w, h, d, yaw, label) => {
-    const g = new THREE.Group(), y = terrainH(x, z); g.position.set(x, y, z); g.rotation.y = yaw; DES.add(g);
-    const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath();
-    const body = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }), tentM); body.position.z = -d / 2; body.castShadow = true; g.add(body);
-    for (const k of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.4, Math.hypot(w / 2, h) + 0.05, d + 0.1), tentM2); st.position.set(k * w / 4, h / 2, 0); st.rotation.z = k * Math.atan2(w / 2, h); g.add(st); }
-    const ds = new THREE.Shape(); ds.moveTo(-w * 0.22, 0); ds.lineTo(w * 0.22, 0); ds.lineTo(0, h * 0.62); ds.closePath();
-    const door = new THREE.Mesh(new THREE.ShapeGeometry(ds), std(0x3a2417, { side: THREE.DoubleSide })); door.position.z = d / 2 + 0.03; g.add(door);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), std(0x6a4a30)); pole.position.set(0, h + 1.1, d / 2 - 0.2); g.add(pole);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), std(0x3fa0e0, { side: THREE.DoubleSide })); flag.position.set(0.66, h + 1.9, d / 2 - 0.2); g.add(flag);
-    if (label) { const t2 = canvasTex(512, 128, (c, W, H) => { c.fillStyle = '#163a34'; c.beginPath(); c.roundRect(4, 4, W - 8, H - 8, 26); c.fill(); c.fillStyle = '#ffe9b0'; c.font = 'bold 60px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, W / 2, H / 2 + 3); });
-      const sg = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.35), new THREE.MeshBasicMaterial({ map: t2, transparent: true })); sg.position.set(0, h * 0.78, d / 2 + 0.15); g.add(sg); }
-  };
-  tent(DOCK.x + 4, DOCK.z - 9.5, 9, 6, 6, 0, '小巡和小翔的家');
+  { const x = 13, z = shore(13) - 8, y = terrainH(x, z); for (const sx of [-4, 4]) add(CYL, steelD, x + sx, y + 3, z).scale.set(0.2, 6, 0.2); const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.8), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); sg.position.set(x, y + 5.6, z); sg.rotation.y = Math.PI; PARK.add(sg); }
 }
-const STRIPE = canvasTex(512, 64, (c, w, h) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#fff1d6' : '#f08a3c'; c.fillRect(i * w / 16, 0, w / 16 + 1, h); } });
+function parkShow() { if (ST.mode === 2 || LAND.desert) { if (!parkBuilt) buildPark(); PARK.visible = true; } else PARK.visible = false; }
 function desertStep(t) {
-  if (!DES.visible) return;
+  if (!PARK.visible) return;
   for (const r of DES_RINGS) { r.m.position.y = WATER_Y + (r.banana ? 0.5 : 0.15) + Math.sin(t * 1.6 + r.p) * 0.18; if (!r.banana) r.m.rotation.z = t * 0.2 + r.p; else r.m.rotation.y = Math.sin(t * 0.4 + r.p) * 0.3; }
 }
-/* ---------- 修理員叔叔：在大機庫幫小巡和巡巡媽媽修無人機 ---------- */
-const MECH = (() => {
-  const g = new THREE.Group(), skin = std(0xf2c9a0, { flatShading: false }), blue = std(0x2f6fb5, { flatShading: false }), dark = std(0x2c3e46, { flatShading: false }), cap = std(0xff8a2a, { flatShading: false }), grey = std(0x9aa3ab);
-  const mk = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  const legs = [-0.2, 0.2].map(x => { const p = new THREE.Group(); p.position.set(x, 0.95, 0); g.add(p); mk(new THREE.CylinderGeometry(0.15, 0.15, 0.9, 8), blue, 0, -0.45, 0, p); mk(new THREE.BoxGeometry(0.28, 0.16, 0.42), dark, 0, -0.9, 0.08, p); return p; });
-  mk(new THREE.CylinderGeometry(0.36, 0.4, 1.05, 12), blue, 0, 1.45, 0);
-  mk(new THREE.BoxGeometry(0.46, 0.36, 0.06), std(0xffcf3a), 0, 1.6, 0.38);   // 胸前的口袋
-  mk(new THREE.SphereGeometry(0.33, 16, 12), skin, 0, 2.25, 0);
-  for (const x of [-0.12, 0.12]) mk(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0x222222 }), x, 2.3, 0.3);
-  mk(new THREE.TorusGeometry(0.1, 0.025, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: 0x8a3a2a }), 0, 2.17, 0.31).rotation.z = Math.PI;
-  mk(new THREE.SphereGeometry(0.35, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), cap, 0, 2.38, 0);
-  mk(new THREE.BoxGeometry(0.5, 0.05, 0.3), cap, 0, 2.4, 0.38);
-  const arms = [-1, 1].map(k => { const p = new THREE.Group(); p.position.set(k * 0.5, 1.85, 0); g.add(p); mk(new THREE.CylinderGeometry(0.11, 0.11, 0.8, 8), blue, 0, -0.38, 0, p); mk(new THREE.SphereGeometry(0.12, 8, 6), skin, 0, -0.8, 0, p); return p; });
-  const wr = new THREE.Group(); wr.position.set(0, -0.85, 0.1); arms[1].add(wr);
-  mk(new THREE.BoxGeometry(0.09, 0.09, 0.7), grey, 0, 0, 0.3, wr); mk(new THREE.TorusGeometry(0.13, 0.04, 6, 12, Math.PI * 1.6), grey, 0, 0, 0.7, wr).rotation.x = Math.PI / 2;
-  g.scale.setScalar(1.5); scene.add(g);
-  // 工作桌
-  const bench = new THREE.Group(); bench.position.set(HG.x + 19.5, HG.floor, HG.z - 8); scene.add(bench);
-  mk(new THREE.BoxGeometry(2.6, 0.18, 1.3), std(0xa0703e), 0, 1.4, 0, bench);
-  for (const [x, z] of [[-1.1, -0.5], [1.1, -0.5], [-1.1, 0.5], [1.1, 0.5]]) mk(new THREE.BoxGeometry(0.14, 1.4, 0.14), std(0x6a4a30), x, 0.7, z, bench);
-  mk(new THREE.BoxGeometry(0.9, 0.45, 0.5), std(0xe8463a), -0.6, 1.72, 0, bench);
-  mk(new THREE.BoxGeometry(0.5, 0.06, 0.12), grey, 0.6, 1.53, 0.1, bench);
-  const home = V3(HG.x + 19.5, HG.floor, HG.z - 6.4);
-  g.position.copy(home); g.rotation.y = Math.PI;
-  return { g, legs, arms, home, q: [], job: null, saidAt: -99, first: true };
-})();
-function mechReset() { MECH.q.length = 0; MECH.job = null; MECH.g.position.copy(MECH.home); MECH.g.rotation.y = Math.PI; MECH.first = true; }
+/* ---------- 大機小翔：小翔的媽媽，停在大機庫裡，用修理手臂修無人機 ---------- */
+let MECH = null;   // built after buildXiang exists (see mechBuild)
+function mechBuild() {
+  const B = buildXiang({ wing: 0xff9ec8, body: 0xe25d98 }); B.root.scale.setScalar(1.35);
+  const home = V3(HG.x - 18, HG.floor, HG.z - 8), yaw0 = -Math.PI / 2;
+  B.root.position.copy(home); B.root.rotation.y = yaw0;
+  // 修理手臂（從鼻子伸出來），前面有扳手
+  const arm = new THREE.Group(); arm.position.set(0, 1.25, -1.9); B.root.add(arm);
+  const greyM = std(0x9aa3ab), yelM = std(0xffcf3a);
+  const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.1, 8), greyM); a1.rotation.x = Math.PI / 2; a1.position.z = -0.55; arm.add(a1);
+  const j = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), yelM); j.position.z = -1.1; arm.add(j);
+  const wr = new THREE.Group(); wr.position.z = -1.1; arm.add(wr);
+  const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.6), greyM); w1.position.z = -0.3; wr.add(w1);
+  const w2 = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.04, 6, 12, Math.PI * 1.6), greyM); w2.position.z = -0.62; w2.rotation.x = Math.PI / 2; wr.add(w2);
+  // 修理光（一閃一閃的黃色光線）
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), new THREE.MeshBasicMaterial({ color: 0xfff08a, transparent: true, opacity: 0.6, depthWrite: false })); beam.visible = false; scene.add(beam);
+  // 工具桌
+  const bench = new THREE.Group(); bench.position.set(HG.x - 13, HG.floor, HG.z - 9.6); scene.add(bench);
+  const bm = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; bench.add(m); return m; };
+  bm(new THREE.BoxGeometry(2.6, 0.18, 1.3), std(0xa0703e), 0, 1.4, 0);
+  for (const [x, z] of [[-1.1, -0.5], [1.1, -0.5], [-1.1, 0.5], [1.1, 0.5]]) bm(new THREE.BoxGeometry(0.14, 1.4, 0.14), std(0x6a4a30), x, 0.7, z);
+  bm(new THREE.BoxGeometry(0.9, 0.45, 0.5), std(0xe8463a), -0.6, 1.72, 0);
+  MECH = { B, arm, wr, beam, home, yaw0, q: [], job: null, saidAt: -99, first: true, yaw: yaw0, vel: V3(0, 0, 0), flying: false };
+}
+function mechReset() { if (!MECH) return; const K = MECH; K.q.length = 0; K.job = null; K.first = true; K.flying = false; K.vel.set(0, 0, 0); K.B.root.position.copy(K.home); K.yaw = K.yaw0; K.B.root.rotation.set(0, K.yaw0, 0); K.beam.visible = false; }
 function mechStep(dt) {
-  const K = MECH, t = simClock, g = K.g;
+  if (!MECH) return;
+  const K = MECH, t = simClock, B = K.B, p = B.root.position;
+  B.leds.forEach((m, i) => m.color.setHSL((i / B.leds.length + t * 0.3) % 1, 0.9, 0.62));
+  K.beam.visible = false;
+  // 隔天：大機小翔也一起去海邊的水上樂園玩
+  const trip = ST.mode === 2 && M2.day === 2 && (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'over');
+  if (trip || K.flying) {
+    let tg = trip ? R.root.position.clone().add(V3(-12 + Math.sin(t * 0.7) * 3, 7, 7)) : K.home.clone().add(V3(0, 0.02, 0));
+    if (trip && inHangar(tg.x, tg.z, -2)) tg.y = Math.max(tg.y, HG.floor + archH(tg.x) - 3);
+    if (trip) tg.y = Math.max(tg.y, Math.max(terrainH(tg.x, tg.z), WATER_Y) + 4);
+    const d = tg.clone().sub(p), dl = d.length(); K.vel.lerp(d.clone().multiplyScalar(Math.min(1, 16 / Math.max(dl, 0.001)) * (dl > 1 ? 1 : dl)), Math.min(1, dt * 2.5));
+    p.addScaledVector(K.vel, dt); K.flying = trip || dl > 0.3;
+    if (Math.hypot(K.vel.x, K.vel.z) > 1) K.yaw = Math.atan2(-K.vel.x, -K.vel.z);
+    B.root.rotation.set(0, K.yaw, 0); B.props.forEach((b, i) => { b.rotation.y = t * 30 + i; }); B.discs.forEach(c => { c.visible = true; });
+    if (!K.flying) { p.copy(K.home); K.yaw = K.yaw0; B.root.rotation.set(0, K.yaw0, 0); B.discs.forEach(c => { c.visible = false; }); }
+    return;
+  }
+  B.discs.forEach(c => { c.visible = false; });
   if (!K.job && K.q.length && ST.mode === 2) K.job = { o: K.q.shift(), t: 0 };
-  const J = K.job, tgt = J ? (J.o.xiao ? V3(DOCK.x + 3, 0, DOCK.z + 0.5) : V3(J.o.slot.x, HG.floor, J.o.slot.z + 1.7)) : K.home;
-  const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz);
-  let walk = 0;
-  if (d > 0.25) { const v = Math.min(d, (J && J.o.xiao ? 7 : 4.5) * dt); g.position.x += dx / d * v; g.position.z += dz / d * v; g.rotation.y = Math.atan2(dx, dz); walk = 1; }
-  else if (J) g.rotation.y = J.o.xiao ? -Math.PI / 2 : Math.PI;
-  const gy = inHangar(g.position.x, g.position.z, 0) ? HG.floor : hdist(g.position, DOCK) < 4.6 ? PAD_Y : Math.max(terrainH(g.position.x, g.position.z), HG.floor - 0.4);
-  g.position.y = gy + (walk ? Math.abs(Math.sin(t * 9)) * 0.06 : 0);
-  K.legs[0].rotation.x = walk * Math.sin(t * 9) * 0.6; K.legs[1].rotation.x = -walk * Math.sin(t * 9) * 0.6;
-  K.arms[0].rotation.x = -walk * Math.sin(t * 9) * 0.5;
-  if (J && d <= 0.25) {   // 用扳手修
-    J.t += dt; K.arms[1].rotation.x = -1.3 + Math.sin(J.t * 13) * 0.5; K.arms[0].rotation.x = -0.6;
+  const J = K.job;
+  if (J) {
+    const tp = (J.o.xiao ? R.root.position : J.o.root.position).clone();
+    const want = Math.atan2(-(tp.x - p.x), -(tp.z - p.z)); let dy = want - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 4); B.root.rotation.y = K.yaw;
+    J.t += dt; K.wr.rotation.z = Math.sin(J.t * 14) * 0.9; K.arm.rotation.x = Math.sin(J.t * 3) * 0.12;
+    const tip = K.wr.localToWorld(V3(0, 0, -0.62));
+    if (J.t > 0.35) { K.beam.visible = true; hsPut(K.beam, tip, tp.clone().add(V3(0, 0.5, 0))); K.beam.material.opacity = 0.35 + 0.3 * Math.abs(Math.sin(J.t * 10)); }
     if (!J.o.xiao && J.o.state === 'home' && J.o.anim > 0.5) J.o.body.rotation.z = Math.sin(J.t * 20) * 0.04;
-    if (J.o.xiao && J.t > 3) { K.job = null; M2.repair = false; heartAt(R.root.position.clone().add(V3(0, 2.5, 0))); sayText('修理員叔叔', '換好新的螺旋槳了！小巡可以再飛了！'); return; }
-    if (J.t > 2.2 && !J.o.xiao) {
+    if (J.o.xiao && J.t > 3.5) { K.job = null; M2.repair = false; heartAt(R.root.position.clone().add(V3(0, 2.5, 0))); sayText('大機小翔', '換好新的螺旋槳了！小巡可以再飛了！'); return; }
+    if (!J.o.xiao && J.t > (K.q.length > 4 ? 0.8 : 1.6)) {
       J.o.body.rotation.z = 0; heartAt(J.o.root.position.clone().add(V3(0, 2.2, 0)));
-      if (K.first) { K.first = false; K.saidAt = t; sayText('修理員叔叔', '我是小巡和巡巡媽媽的修理員叔叔！救回來的無人機，我來把它修好！'); }
-      else if (t - K.saidAt > 25) { K.saidAt = t; sayText('修理員叔叔', ['修好了！又可以飛了！', '這台修好了，謝謝小巡！', '螺旋槳換好了，電池也充好了！'][Math.floor(t) % 3]); }
+      if (K.first) { K.first = false; K.saidAt = t; sayText('大機小翔', '我是小翔的媽媽，大機小翔！我停在大機庫裡，救回來的無人機我來修好！'); }
+      else if (t - K.saidAt > 25) { K.saidAt = t; sayText('大機小翔', ['修好了！又可以飛了！', '這台修好了，謝謝小巡！', '螺旋槳換好了，電池也充好了！'][Math.floor(t) % 3]); }
       K.job = null;
     }
-  } else K.arms[1].rotation.x = walk ? Math.sin(t * 9) * 0.5 : (M2.day === 2 && ST.mode === 2 ? -2.6 + Math.sin(t * 6) * 0.3 : 0);
+  } else { let dy = K.yaw0 - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 2); B.root.rotation.y = K.yaw; K.wr.rotation.z *= 0.9; }
 }
 /* ---------- 場景二：50 台無人機大救援 ---------- */
 const M2 = { list: [], slots: [], saved: 0, momSaved: 0, momNext: 25, momJob: null, said: {}, half: false, cRope: null };
@@ -1290,7 +1310,7 @@ function m2Hook() {
 }
 function m2Hint() {
   if (M2.day === 2) return seaWord(M2.sea === 'night' ? '晚上了，大家在大機庫裡睡覺…' : M2.sea === 'ready' ? '按「起飛」，修好的無人機會跟著小巡一起出發' : M2.sea === 'go' ? '帶大家飛到海邊的綠色圓圈' : '在海上和大家一起飛吧！');
-  if (M2.repair) return '修理員叔叔正在幫小巡換新的螺旋槳…';
+  if (M2.repair) return '大機小翔正在用修理手臂幫小巡換新的螺旋槳…';
   if (M2.fall) { const F = M2.fall; return F.who === 'xiao' ? (F.crash ? '小巡撞到山掉下來了！媽媽和小翔正一起用繩子把它吊回家' : '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家') : F.who === 'xiao' ? '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家' : F.phase === 'wait' ? `${F.who === 'mom' ? '媽媽' : '小翔'}掉到水裡了！飛到上面按「吊籃」，和${F.who === 'mom' ? '小翔' : '媽媽'}一起吊起來` : `一起把${F.who === 'mom' ? '媽媽載回大機庫' : '小翔載回小巡家旁邊的藍色停機坪'}，再按「吊籃」放下來`; }
   if (M2.rth) return '電快沒了，小巡正在自動飛回家充電…';
   if (!ST.flying && hdist(pos, DOCK) < 3.5 && M2.bat < 99.5) return `小巡充電中 ${Math.floor(M2.bat)}%，充到 30% 以上就能再起飛`;
@@ -1346,15 +1366,15 @@ function momRoute(mp) {
    三角形的翅膀，三個螺旋槳凹在翅膀的圓洞裡（前面一個、後面兩個），翅膀下面三個輪子，
    後緣一排彩色燈、左邊紅燈右邊綠燈。很省電，飛高高的幫忙找無人機、在天上傳信號，也會自己載無人機回大機庫。 */
 const XP = V3(DOCK.x + 8, terrainH(DOCK.x + 8, DOCK.z), DOCK.z);   // 小翔的停機坪，就在小巡家旁邊（它們住在一起）
-function buildXiang() {
+function buildXiang(o = {}) {
   const root = new THREE.Group(), g = new THREE.Group(); root.add(g); g.scale.setScalar(2.3); g.position.y = 0.37 * 2.3;
   const T = 0.08, DUCTS = [[0, -0.4], [-0.48, 0.25], [0.48, 0.25]], DR = 0.17;
   const outline = [[0, -0.9], [1.0, 0.55], [0.25, 0.45], [0, 0.55], [-0.25, 0.45], [-1.0, 0.55]];
   const sh = new THREE.Shape(); outline.forEach(([x, z], i) => i ? sh.lineTo(x, z) : sh.moveTo(x, z)); sh.closePath();
   for (const [x, z] of DUCTS) { const h = new THREE.Path(); h.absarc(x, z, DR, 0, Math.PI * 2, true); sh.holes.push(h); }
   const wg = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 20 }); wg.rotateX(Math.PI / 2);
-  const wing = new THREE.Mesh(wg, std(0x5cc8ff, { roughness: 0.6, flatShading: false })); wing.castShadow = true; g.add(wing);
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), std(0x3a9fe0, { roughness: 0.5, flatShading: false })); body.scale.set(0.2, 0.09, 0.36); body.position.y = 0.01; g.add(body);
+  const wing = new THREE.Mesh(wg, std(o.wing || 0x5cc8ff, { roughness: 0.6, flatShading: false })); wing.castShadow = true; g.add(wing);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), std(o.body || 0x3a9fe0, { roughness: 0.5, flatShading: false })); body.scale.set(0.2, 0.09, 0.36); body.position.y = 0.01; g.add(body);
   const rimM = std(0x2b3138), props = [], discs = [], wheels = [];
   for (const [x, z] of DUCTS) {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(DR, 0.025, 8, 24), rimM); rim.rotation.x = Math.PI / 2; rim.position.set(x, -0.05, z); g.add(rim);
@@ -1377,6 +1397,7 @@ function buildXiang() {
   root.rotation.order = 'YXZ'; scene.add(root);
   return { root, props, discs, wheels, leds, nav: [navR, navG], eyes };
 }
+mechBuild();
 var XI = Object.assign(buildXiang(), { state: 'ok', bat: 100, job: null, next: 12, vel: V3(0, 0, 0), yaw: 0, bank: 0, spin: 0, landed: true, downP: null, saidFind: -99 });
 const xRope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), std(0x3a2e24)); xRope.visible = false; scene.add(xRope);
 { const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.3, 28), std(0x9fd8ff, { flatShading: false })); pad.position.copy(XP).add(V3(0, 0.15, 0)); pad.receiveShadow = true; scene.add(pad);
@@ -1563,7 +1584,7 @@ function fallStep(dt) {
     if (F.phase === 'lift' && hdist(M.root.position, V3(DOCK.x - 3.2, 0, DOCK.z)) < 2.5) F.phase = 'down';
     if (F.phase === 'down' && M.root.position.y < Math.max(PAD_Y, surfY(M.root.position)) + 8.5) {
       const crashed = F.crash; M2.fall = null; ST.flying = false; pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.vel.set(0, 0, 0); flyUI();
-      if (crashed) { M2.repair = true; MECH.q.unshift({ xiao: true }); sayText('小巡', '謝謝媽媽和小翔！'); later(2.2, () => sayText('修理員叔叔', '小巡的螺旋槳撞壞了，我來幫你換一個新的！')); }
+      if (crashed) { M2.repair = true; MECH.q.unshift({ xiao: true }); sayText('小巡', '謝謝媽媽和小翔！'); later(2.2, () => sayText('大機小翔', '小巡的螺旋槳撞壞了，我用修理手臂幫你換一個新的！')); }
       else sayText('小巡', '謝謝媽媽和小翔！我先充電、晾乾翅膀。'); return;
     }
   } else if (F.phase === 'wait' && simClock - F.said > 9 && hdist(pos, F.p) > 12) { F.said = simClock; sayText('巡巡媽媽', F.who === 'mom' ? '飛到媽媽上面，按「吊籃」，和小翔一起把媽媽吊起來！' : '飛到小翔上面，按「吊籃」，和媽媽一起把小翔吊起來！'); }
@@ -1652,8 +1673,8 @@ function m2Step(dt, t) {
       if (u >= 1) { o.state = 'parked'; o.root.rotation.y = 0; o.discs.forEach(d => { d.visible = false; }); }
     } else if (o.state === 'parked') { const hp = 0.32 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
-  if (M2.saved >= 50 && !ST.done && M2.day === 1) {
-    ST.done = true; say(43); const sec = Math.round(ST.time), st = sec < 600 ? 3 : sec < 900 ? 2 : 1;
+  if (M2.saved >= 50 && !ST.done && M2.day === 1 && !(MECH && (MECH.job || MECH.q.length))) {
+    ST.done = true; say(43); later(3.2, () => sayText('大機小翔', '全部都修好了！明天我們大家一起去海邊的水上樂園玩！')); const sec = Math.round(ST.time), st = sec < 600 ? 3 : sec < 900 ? 2 : 1;
     $('stars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
     $('endText').textContent = `50 台無人機全部救回來了！你用了 ${Math.floor(sec / 60)} 分 ${sec % 60} 秒，其中巡巡媽媽幫忙救了 ${M2.momSaved} 台。`;
     later(0.05, () => { $('mission').innerHTML = '任務完成！<small>50 台無人機都回到機庫了</small>'; });
@@ -1669,7 +1690,7 @@ function m2Night() {
   M2.list.forEach(o => { if (o.state === 'parked') o.setFace('sleep'); });
   later(4.6, m2Morning);
 }
-const seaWord = s => LAND.desert ? s.replace(/海邊/g, '海邊水上樂園').replace('在海上和大家一起飛吧', '在水上樂園和大家一起玩水吧') : s;
+const seaWord = s => s.replace(/海邊/g, '海邊水上樂園').replace('在海上和大家一起飛吧', '在水上樂園和大家一起玩水吧');
 function m2Morning() {
   if (ST.mode !== 2 || M2.sea !== 'night') return;
   ST.vel.set(0, 0, 0); pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.yaw = Math.PI; ST.camYaw = Math.PI; ST.flying = false; ST.altT = 9; ST.startDome = 1; ST.carry = null; flyUI();
@@ -1677,14 +1698,14 @@ function m2Morning() {
   M2.list.forEach(o => { if (o.state === 'home') { o.state = 'parked'; o.root.position.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(d => { d.visible = false; }); } o.eyeM.color.set(0x44ff88); });
   envT.night = 0; ST.done = false; M2.sea = 'ready'; M2.playT = 0;
   M2.bat = 100; M2.momBat = 100; M2.momState = 'ok'; M2.rth = false; xiangReset();   // 睡了一晚，大家都充飽電了
-  showTitle('隔天早上', seaWord('帶修好的無人機去海邊飛')); later(2.6, () => say(45)); if (LAND.desert) later(7, () => sayText('巡巡媽媽', '修好的無人機都是防水的，今天一起去海邊的水上樂園玩水吧！'));
+  showTitle('隔天早上', seaWord('帶修好的無人機去海邊飛')); later(2.6, () => say(45)); later(7, () => sayText('巡巡媽媽', '修好的無人機都是防水的，今天一起去海邊的水上樂園玩水吧！')); later(11, () => sayText('大機小翔', '我也要去！小翔，我們一起飛！'));
   $('mission').innerHTML = seaWord('隔天・帶大家去海邊飛<small>按「起飛」，修好的無人機會跟著小巡</small>');
 }
 function flockSpot(k, t) {   // 50 台排成三圈，繞著小巡轉；到了海上圈圈變大、上下飛
   const ring = k < 12 ? 0 : k < 28 ? 1 : 2, n = [12, 16, 22][ring], i = k - [0, 12, 28][ring], play = M2.sea === 'play' ? Math.min(1, M2.playT / 3) : 0;
   const r = [7, 11, 15][ring] * (1 + play * 0.4), a = i / n * Math.PI * 2 + t * (0.35 + play * 0.45) * (ring % 2 ? -1 : 1), c = R.root.position;
   const p = V3(c.x + Math.cos(a) * r, c.y + 0.5 + ring * 1.2 + Math.sin(t * 2 + k) * (0.4 + play * 1.4), c.z + Math.sin(a) * r);
-  p.y = Math.max(p.y, Math.max(terrainH(p.x, p.z), WATER_Y) + (LAND.desert && play > 0.5 && k % 3 === 0 ? 0.5 : 2.5));
+  p.y = Math.max(p.y, Math.max(terrainH(p.x, p.z), WATER_Y) + (play > 0.5 && k % 3 === 0 ? 0.5 : 2.5));
   if (inHangar(p.x, p.z, -2)) p.y = Math.max(p.y, HG.floor + archH(p.x) + 2.5);
   return p;
 }
@@ -1696,14 +1717,14 @@ function m2Sea(dt, t) {
   if (M2.sea === 'go' && hdist(pos, SEA) < 16) {
     M2.sea = 'play'; M2.playT = 0; say(46);
     for (let i = 0; i < 6; i++) later(i * 0.25, () => heartAt(R.root.position.clone().add(V3((Math.random() - 0.5) * 16, 3 + Math.random() * 3, (Math.random() - 0.5) * 16))));
-    $('mission').innerHTML = seaWord('隔天・海邊飛行<small>到海邊了！和大家一起在海上飛</small>'); if (LAND.desert) later(3, () => sayText('巡巡媽媽', '大家都防水，可以從溜滑梯滑下去，在水裡潑水玩囉！'));
+    $('mission').innerHTML = seaWord('隔天・海邊飛行<small>到海邊了！和大家一起在海上飛</small>'); later(3, () => sayText('巡巡媽媽', '大家都防水，可以從溜滑梯滑下去，在水裡潑水玩囉！'));
   }
   if (M2.sea === 'play') {
     M2.playT += dt;
     if (Math.random() < dt * 2.5) { const o = M2.list[Math.floor(Math.random() * 50)]; heartAt(o.root.position.clone().add(V3(0, 2.4, 0))); }
     if (M2.playT > 18 && !ST.done) {
       ST.done = true; M2.sea = 'over';
-      $('endText').textContent += seaWord(' 隔天，小巡和巡巡媽媽帶 50 台修好的無人機去海邊飛，大家玩得好開心！');
+      $('endText').textContent += seaWord(' 隔天，小巡、巡巡媽媽、小翔和大機小翔帶 50 台修好的無人機去海邊玩，大家玩得好開心！');
       later(0.05, () => { $('mission').innerHTML = seaWord('隔天的海邊飛行完成！<small>大家玩得好開心</small>'); });
       later(1.2, () => { $('end').style.display = 'flex'; });
     }
