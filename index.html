@@ -954,7 +954,7 @@ function whereStep(dt) {
     if (xv.callT <= 0 && lost.length) {
       xv.callT = 12;
       const dx = pos.x - DOCK.x, dz = pos.z - DOCK.z, d = Math.hypot(dx, dz), ns = dz < -Math.abs(dx) * 0.4 ? '北' : dz > Math.abs(dx) * 0.4 ? '南' : '', ew = dx > Math.abs(dz) * 0.4 ? '東' : dx < -Math.abs(dz) * 0.4 ? '西' : '';
-      sayText('小巡', `${lost.join('、')}，我在這裡！我在家的${ew}${ns}邊，大約 ${Math.max(10, Math.round(d / 10) * 10)} 公尺，${placeWord(pos)}。我亮起黃色的光了！`);
+      sayText('小巡', `${lost.join('、')}，我在這裡！${d < 20 || !(ew + ns) ? '我就在家旁邊' : `我在家的${ew}${ns}邊，大約 ${Math.max(10, Math.round(d / 10) * 10)} 公尺`}，${placeWord(pos)}。我亮起黃色的光了！`);
       const b = BEACONS[2]; b.visible = true; b.userData.until = simClock + 8; b.userData.who = 'xiao';
     }
   }
@@ -1708,10 +1708,10 @@ function bigStep(dt) {
   const G = M2.big, K = MECH, B = K.B, p = B.root.position, t = simClock;
   G.list.forEach(v => { v.t += dt; }); if (bigGet('xiao')) ST.busy = Math.max(ST.busy, 0.3);
   let tg; const next = G.list.find(v => !v.picked);
-  if (G.phase === 'pick' && !next) { G.phase = 'home'; sayText('大機小翔', '大家都抓好了！我們回家！'); }
+  if (G.phase === 'pick' && !next) { G.phase = 'home'; sayText('大機小翔', `跟著我吧！${names(G.list)}都抓好了，我們一起回家！`); }
   if (G.phase === 'pick') {
     const above = next.p.clone().add(V3(0, next.who === 'mom' ? 12 : 9, 0)), dl = p.distanceTo(above); tg = mechRoute(above.clone());
-    if (dl < 1.8) { next.hold = (next.hold || 0) + dt; if (next.hold > 0.9) { next.picked = true; sayText('大機小翔', `${NAME[next.who]}，抓好繩子！`); } }
+    if (dl < 1.8) { next.hold = (next.hold || 0) + dt; if (next.hold > 0.9) { next.picked = true; sayText('大機小翔', `${NAME[next.who]}，抓好繩子，跟著我吧！`); } }
   } else {
     const home = V3(DOCK.x + 4, Math.max(PAD_Y, terrainH(DOCK.x + 4, DOCK.z + 5)) + 13, DOCK.z + 5); tg = mechRoute(home.clone());
     if (p.distanceTo(home) < 1.8) { bigFinish(); return; }
