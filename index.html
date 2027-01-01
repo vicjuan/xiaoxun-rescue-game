@@ -153,7 +153,7 @@ body.us .say{bottom:clamp(150px,33%,240px)}
 <main>
   <header>
     <h1>小巡救援任務</h1>
-    <p>3D 遊戲 · 兩個場景：七關救援任務，和 50 台無人機大救援</p>
+    <p>3D 遊戲 · 兩個場景：七關救援任務，和 40 台無人機大救援</p>
   </header>
   <div class="install" id="install" role="note">
     <span>想在 iPad 上像 App 一樣玩？點 Safari 的<b>分享</b>按鈕，再點<b>「加入主畫面」</b>。之後從主畫面打開就是全螢幕，沒網路也能玩。</span>
@@ -219,7 +219,7 @@ body.us .say{bottom:clamp(150px,33%,240px)}
       <p id="startQ">選一個場景開始：</p>
       <div class="scenes">
         <button class="scene s1" id="go1" type="button"><b>場景一</b><span>七關救援任務</span><small>森林火災、淹水、大風、土石流、地震、村莊和湖、農場和海邊</small></button>
-        <button class="scene s2" id="go2" type="button"><b>場景二</b><span>50 台無人機大救援</span><small>有的沒電、有的撞山摔落、有的被強風吹落，把它們全部救回機庫</small></button>
+        <button class="scene s2" id="go2" type="button"><b>場景二</b><span>40 台無人機大救援</span><small>有的沒電、有的撞山摔落、有的被強風吹落，把它們全部救回機庫</small></button>
       </div>
       <div class="scenes" id="landPick" style="display:none">
         <button class="scene l1" id="land1" type="button"><b>地方一</b><span>山裡</span><small>綠色的山谷、森林、小河和雪山</small></button>
@@ -1227,7 +1227,7 @@ function mechStep(dt) {
   if (K.first) { K.first = false; K.saidAt = t; sayText('大機小翔', '我是小翔的媽媽，大機小翔！救回來的無人機，我飛過去一台一台修好！'); }
   else if (t - K.saidAt > 25) { K.saidAt = t; sayText('大機小翔', ['修好了！又可以飛了！', '這台修好了，謝謝小巡！', '螺旋槳換好了，電池也充好了！'][Math.floor(t) % 3]); }
 }
-/* ---------- 場景二：50 台無人機大救援 ---------- */
+/* ---------- 場景二：40 台無人機大救援 ---------- */
 const M2 = { list: [], slots: [], saved: 0, momSaved: 0, momNext: 25, momJob: null, said: {}, half: false, cRope: null };
 const m2rnd = (() => { let a = 20261129; return () => { a = a + 0x6D2B79F5 | 0; let q = Math.imul(a ^ a >>> 15, 1 | a); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }; })();
 /* 被救援的無人機：可愛造型（圓滾滾的粉彩機身、大眼睛、腮紅、小嘴巴、頭上的天線燈、圓圓的小腳） */
@@ -1286,11 +1286,11 @@ function m2Build() {
   const ok = (x, z) => terrainH(x, z) > WATER_Y + 0.5 && !overRiver(x, z) && !overPond(x, z) && hdist(V3(x, 0, z), DOCK) > 22 && !inHangar(x, z, -8) && Math.abs(x) < 116 && z > -116 && z < 80;
   const cnt = ty => L.filter(o => o.type === ty).length;
   let tries = 0;
-  while (cnt('crash') < 16 && tries++ < 9000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (!ok(x, z) || !far(x, z)) continue; if (terrainH(x, z) < (tries < 6000 ? 4.5 : 2.2)) continue; L.push({ type: 'crash', x, z }); }
+  while (cnt('crash') < 13 && tries++ < 9000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (!ok(x, z) || !far(x, z)) continue; if (terrainH(x, z) < (tries < 6000 ? 4.5 : 2.2)) continue; L.push({ type: 'crash', x, z }); }
   const trees = TREES.filter(tr => { const p = tr.top(); return ok(p.x, p.z); }).map(tr => ({ tr, r: m2rnd() })).sort((a, b) => a.r - b.r);
-  for (const { tr } of trees) { if (cnt('wind') >= 8) break; const p = tr.top(); if (far(p.x, p.z)) L.push({ type: 'wind', x: p.x, z: p.z, tree: tr }); }
-  tries = 0; while (cnt('wind') < 16 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'wind', x, z }); }
-  tries = 0; while (cnt('bat') < 18 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'bat', x, z }); }
+  for (const { tr } of trees) { if (cnt('wind') >= 7) break; const p = tr.top(); if (far(p.x, p.z)) L.push({ type: 'wind', x: p.x, z: p.z, tree: tr }); }
+  tries = 0; while (cnt('wind') < 13 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'wind', x, z }); }
+  tries = 0; while (cnt('bat') < 14 && tries++ < 6000) { const x = -116 + m2rnd() * 232, z = -116 + m2rnd() * 196; if (ok(x, z) && far(x, z)) L.push({ type: 'bat', x, z }); }
   L.forEach((o, i) => {
     Object.assign(o, buildMini(i));
     o.icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: M2ICON[o.type], transparent: true, depthWrite: false })); o.icon.scale.setScalar(2.6); scene.add(o.icon);
@@ -1326,7 +1326,7 @@ function m2Save(o, how) {
   M2.saved++; heartAt(o.root.position.clone().add(V3(0, 3, 0))); if (ST.mode === 2) MECH.q.push(o);
   if (how === 'xiang') sayText('小翔', '我也救回一台了！');
   else if (how !== 'mom') say(how === 'bat' ? 39 : how === 'wind' ? 41 : 40);
-  if (M2.saved === 25 && !M2.half) { M2.half = true; later(2.6, () => say(44)); }
+  if (M2.saved === Math.round(M2.list.length / 2) && !M2.half) { M2.half = true; later(2.6, () => say(44)); }
 }
 function m2Hook() {
   const near = (p, r) => hdist(pos, p) < r;
@@ -1359,6 +1359,7 @@ function m2Mom(mp, dt) {
   if (ST.done) return MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0));
   M2.momNext -= dt;
   if (bigGet('mom')) return bigPos('mom');
+  if (M2.big && M2.momState === 'ok' && !(M2.momJob && M2.momJob.phase === 'carry')) { M2.momJob = null; const e = MECH.B.root.position.clone().add(V3(-8, 3, 5)); e.y = Math.max(e.y, terrainH(e.x, e.z) + 7); return e; }   // 沒事的媽媽也跟著一起陪
   if (M2.fall && !(M2.fall.who !== 'mom' && M2.momJob && M2.momJob.phase === 'carry')) return fallPos('mom');
   if (M2.momState === 'down') return M2.momDownP.clone();
   if (M2.momState === 'home') return MOM_PAD.clone().add(V3(0, 2.75 * 1.45 + 0.1, 0));
@@ -1461,6 +1462,7 @@ function xiangStep(dt, t) {
     const on = Math.floor(t * 5) % 2 === 0; X.leds.forEach(m => m.color.setHex(on ? 0xffe14a : 0x2a2a2a)); X.nav[0].color.setHex(on ? 0xff3b30 : 0x3a0d0b); X.nav[1].color.setHex(on ? 0x34e06a : 0x0b3a17); return;   // 閃閃閃，讓大家看到小翔在哪裡
   }
   if (M2.fall && !(X.job && X.job.phase === 'carry')) tgt = fallPos('xiang');
+  else if (M2.big && X.state === 'ok' && !(X.job && X.job.phase === 'carry')) { X.job = null; tgt = MECH.B.root.position.clone().add(V3(7, 2, 5)); tgt.y = Math.max(tgt.y, terrainH(tgt.x, tgt.z) + 5); }   // 沒事的小翔跟著大機小翔，陪受傷的朋友一起回家
   else if (X.state === 'down') { tgt = X.downP.clone(); land = true; }
   else if (X.state === 'home') { tgt = home; land = true; }
   else if (M2.day === 2) { if (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'over') tgt = R.root.position.clone().add(V3(10, 5, 5)); else { tgt = home; land = true; } }
@@ -1517,8 +1519,8 @@ function xiangStep(dt, t) {
     else if (!X.landed) X.bat = Math.max(0, X.bat - (X.job && X.job.phase === 'carry' ? 0.3 : 0.2) * dt);
     if (X.state === 'home' && X.landed && X.bat >= 99.5 && !waitFix('xiang')) { X.state = 'ok'; xiangSay('充飽電了，我再去幫忙找！'); }
     if (X.state === 'ok' && X.bat <= 0 && !X.job && !M2.fall && isWet(p)) fallIn('xiang', p);
-    if (X.state === 'ok' && !X.landed && !victim('xiang') && gustOk('xiang') && !inHangar(p.x, p.z, -6) && hdist(p, XP) > 7 && Math.random() < dt * (M2.fall || M2.big ? 1 / 8 : 1 / 14) * (1 + 2 * (env.wind || 0))) {
-      gustMark('xiang'); if (X.job && X.job.phase === 'carry') { dropCarry(X.job.o); X.job = null; xRope.visible = false; } accident('xiang', p, (env.wind || 0) > 0.3 && Math.random() < 0.6 ? 'wind' : accWhere(p));
+    if (X.state === 'ok' && !X.landed && !victim('xiang') && gustOk('xiang') && !inHangar(p.x, p.z, -6) && hdist(p, XP) > 7 && Math.random() < dt * (M2.fall || M2.big ? 1 / 8 : 1 / 14) * (1 + 2 * (env.wind || 0)) * (isWet(p) ? 5 : 1)) {
+      gustMark('xiang'); if (X.job && X.job.phase === 'carry') { dropCarry(X.job.o); X.job = null; xRope.visible = false; } accident('xiang', p, !isWet(p) && (env.wind || 0) > 0.3 && Math.random() < 0.6 ? 'wind' : accWhere(p));
     }
     if (X.state === 'ok' && X.bat < 12 && !X.job) {
       const gy = terrainH(p.x, p.z);
@@ -1567,29 +1569,33 @@ const FR = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometr
 const isWet = p => overRiver(p.x, p.z) || overPond(p.x, p.z) || terrainH(p.x, p.z) < WATER_Y - 0.3;
 const surfY = p => Math.max(terrainH(p.x, p.z), WATER_Y);
 const ACC = { mountain: '撞到山', tree: '撞到樹', wind: '被一陣大風吹下來', true: '撞到山' };
-const accWhere = (p) => { const tr = (LAND.trees || []).find(([x, z, sz]) => Math.hypot(p.x - x, p.z - z) < sz + 3); return tr ? 'tree' : terrainH(p.x, p.z) > 7 ? 'mountain' : 'wind'; };
+const accWhere = (p) => { if (isWet(p)) return 'splash'; const tr = (LAND.trees || []).find(([x, z, sz]) => Math.hypot(p.x - x, p.z - z) < sz + 3); return tr ? 'tree' : terrainH(p.x, p.z) > 7 ? 'mountain' : 'wind'; };
 const posOf = who => who === 'xiao' ? R.root.position : who === 'mom' ? M.root.position : XI.root.position;
+const canHelp = w => !BROKE[w] && !victim(w) && (w === 'xiao' ? !M2.repair : w === 'mom' ? M2.momState === 'ok' && !waitFix('mom') : XI.state === 'ok' && !waitFix('xiang'));
 const victim = who => !!((M2.fall && M2.fall.who === who) || (M2.big && M2.big.list.some(v => v.who === who)));
 // 出事了：沒人在救就照平常大家一起救；正在救人的時候又有人出事，就請大機小翔來把大家一起吊回家
 function accident(who, p, kind) {
   if (ST.mode !== 2 || M2.day !== 1 || victim(who)) return;
   if (M2.big) { addBig(who, kind); return; }
   if (M2.fall) { startBig(who, kind); return; }
-  fallIn(who, p, kind === 'water' ? undefined : kind);
+  // 螺旋槳斷掉還沒修好、在家等修理、或沒電的人不能去救；缺人就請大機小翔來
+  if (['xiao', 'mom', 'xiang'].some(w => w !== who && !canHelp(w))) { soloBig(who, kind); return; }
+  fallIn(who, p, kind === 'water' || kind === 'splash' ? undefined : kind);
+  if (kind === 'splash') sayText(NAME[who], `哎呀！一陣大風把我吹到水裡了！${who === 'mom' ? '小巡、小翔' : who === 'xiang' ? '小巡和媽媽' : '媽媽、小翔'}，快來救我！`);
 }
 function fallIn(who, p, crash) {
   if (M2.fall) return;
   if (crash && isWet(p)) crash = false;
   const y0 = who === 'xiao' ? pos.y : who === 'mom' ? M.root.position.y : XI.root.position.y;
-  M2.fall = { who, p: V3(p.x, crash ? terrainH(p.x, p.z) : surfY(p), p.z), phase: 'wait', t: 0, said: -99, crash: !!crash, empty: crash === 'empty', kind: crash, y0 };
+  M2.fall = { who, p: V3(p.x, crash ? terrainH(p.x, p.z) : surfY(p), p.z), phase: 'wait', t: 0, said: simClock - 4, crash: !!crash, empty: crash === 'empty', kind: crash, y0 };
   if (crash === 'empty') { M2.rth = false; sayText('小巡', '我沒電了，飛不動了…慢慢降下來了。媽媽、小翔，來帶我回家！'); later(2.6, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔來帶你回家充電！'); }); return; }
   if (crash) { BROKE[who] = true; propsBroken(who, true); snapProps(who === 'xiao' ? R.root.position : who === 'mom' ? M.root.position : XI.root.position, who); }
   if (M2.momJob && M2.momJob.phase === 'go') M2.momJob = null;
   if (XI.job && XI.job.phase === 'go') XI.job = null;
-  if (who === 'xiao' && crash) { M2.rth = false; sayText('小巡', `哎呀！我${ACC[crash] || '撞到山'}，掉下來了！螺旋槳斷掉了，飛不起來…媽媽、小翔，救命！`); later(2.6, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起去把你吊回家！'); }); }
+  if (who === 'xiao' && crash) { M2.rth = false; sayText('小巡', `哎呀，好痛！我${ACC[crash] || '撞到山'}，掉下來了！螺旋槳斷掉了，飛不起來…媽媽、小翔，救命！`); later(2.6, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起去把你吊回家！'); }); }
   else if (who === 'xiao') { M2.rth = false; sayText('小巡', '哎呀！我掉到水裡了！媽媽、小翔，救命！'); later(1.8, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起來救你！'); }); }
-  else if (who === 'mom') sayText('巡巡媽媽', crash ? `哎呀！我${ACC[crash] || '撞到山'}，螺旋槳斷掉了！小巡、小翔，快一起來救我！` : '哎呀！我沒電掉到水裡了！小巡、小翔，快一起來救我！');
-  else sayText('小翔', crash ? `哎呀！我${ACC[crash] || '撞到山'}，螺旋槳斷掉了！小巡和媽媽，快一起來救我！` : '哎呀！我沒電掉到水裡了！小巡和媽媽，快一起來救我！');
+  else if (who === 'mom') sayText('巡巡媽媽', crash ? `哎呀，好痛！我${ACC[crash] || '撞到山'}，螺旋槳斷掉了！小巡、小翔，快一起來救我！` : '哎呀！我沒電掉到水裡了！小巡、小翔，快一起來救我！');
+  else sayText('小翔', crash ? `哎呀，好痛！我${ACC[crash] || '撞到山'}，螺旋槳斷掉了！小巡和媽媽，快一起來救我！` : '哎呀！我沒電掉到水裡了！小巡和媽媽，快一起來救我！');
 }
 const fbob = t => Math.sin(t * 2.4) * 0.18;
 const BR = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), std(0x3a2e24)); m.visible = false; scene.add(m); return m; });
@@ -1607,14 +1613,21 @@ function startBig(who, kind) {
   addBig(who, kind);
   later(2.2, () => { if (M2.big) sayText('大機小翔', `${names(M2.big.list)}都掉下來了！別怕，大機小翔來了，我一次把大家都吊回家！`); });
 }
-function addBig(who, kind) {
-  const v = bigVictim(who, kind, posOf(who).clone()); M2.big.list.push(v); M2.big.phase = 'pick';
+function soloBig(who, kind) {
+  M2.big = { list: [], phase: 'pick' };
+  if (MECH.job) { if (!MECH.job.o.who || MECH.job.o.who !== who) MECH.q.unshift(MECH.job.o); MECH.job = null; }
+  addBig(who, kind, true);
+  const busy = ['xiao', 'mom', 'xiang'].filter(w => w !== who && !canHelp(w)).map(w => NAME[w]).join('和');
+  later(2.2, () => { if (M2.big) sayText('大機小翔', `${busy}還在等修理，不能去救。別怕，大機小翔來救你！`); });
+}
+function addBig(who, kind, first) {
+  const v = bigVictim(who, kind === 'splash' ? 'water' : kind, posOf(who).clone()); M2.big.list.push(v); M2.big.phase = 'pick';
   if (v.crash) { BROKE[who] = true; propsBroken(who, true); snapProps(posOf(who), who); }
   if (who === 'xiao') { M2.rth = false; }
   if (who === 'mom' && M2.momJob && M2.momJob.phase === 'go') M2.momJob = null;
   if (who === 'xiang' && XI.job && XI.job.phase === 'go') XI.job = null;
   const where = v.crash ? (ACC[kind] || '撞到山') : v.empty ? '沒電了' : '掉到水裡了';
-  sayText(NAME[who], `哎呀！我也${where}！`);
+  sayText(NAME[who], (v.crash ? '哎呀，好痛！' : '哎呀！') + `我${first ? '' : '也'}${where}！` + (first ? '大機小翔，救命！' : ''));
 }
 const bigGet = who => M2.big && M2.big.list.find(v => v.who === who);
 function bigPos(who) {
@@ -1752,7 +1765,7 @@ function m2Power(dt) {
     if (momOnPad) M2.momBat = Math.min(100, M2.momBat + 6 * dt);
     else if (M2.momState !== 'down') M2.momBat = Math.max(0, M2.momBat - (M2.momJob && M2.momJob.phase === 'carry' ? 0.42 : 0.3) * dt);
     if (M2.momState === 'ok' && M2.momBat <= 0 && !M2.momJob && !M2.fall && isWet(mpos)) fallIn('mom', mpos);
-    if (M2.momState === 'ok' && !momOnPad && !victim('mom') && !(M2.momJob && M2.momJob.phase === 'carry') && gustOk('mom') && !inHangar(mpos.x, mpos.z, -6) && hdist(mpos, DOCK) > 12 && Math.random() < dt * (M2.fall || M2.big ? 1 / 14 : 1 / 30) * (1 + 2 * (env.wind || 0))) { gustMark('mom'); accident('mom', mpos, (env.wind || 0) > 0.3 && Math.random() < 0.6 ? 'wind' : accWhere(mpos)); }
+    if (M2.momState === 'ok' && !momOnPad && !victim('mom') && !(M2.momJob && M2.momJob.phase === 'carry') && gustOk('mom') && !inHangar(mpos.x, mpos.z, -6) && hdist(mpos, DOCK) > 12 && Math.random() < dt * (M2.fall || M2.big ? 1 / 14 : 1 / 30) * (1 + 2 * (env.wind || 0)) * (isWet(mpos) ? 5 : 1)) { gustMark('mom'); accident('mom', mpos, !isWet(mpos) && (env.wind || 0) > 0.3 && Math.random() < 0.6 ? 'wind' : accWhere(mpos)); }
     if (M2.momState === 'home' && momOnPad && M2.momBat >= 99.5 && !waitFix('mom')) { M2.momState = 'ok'; sayText('巡巡媽媽', '充飽電了！我可以再出去幫忙。'); }
   }
   // 分電：飛到沒電的媽媽或小翔旁邊，按住「充電」
@@ -1817,11 +1830,11 @@ function m2Step(dt, t) {
       if (u >= 1) { o.state = 'parked'; o.root.rotation.y = 0; o.discs.forEach(d => { d.visible = false; }); }
     } else if (o.state === 'parked') { const hp = 0.32 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
-  if (M2.saved >= 50 && !ST.done && M2.day === 1 && !M2.big && !M2.fall && !(MECH && (MECH.job || MECH.q.length))) {
-    ST.done = true; say(43); later(3.2, () => sayText('大機小翔', '全部都修好了！明天我們大家一起去海邊的水上樂園玩！')); const st = 3;   // 不計時，救完就是三顆星
+  if (M2.saved >= M2.list.length && !ST.done && M2.day === 1 && !M2.big && !M2.fall && !(MECH && (MECH.job || MECH.q.length))) {
+    ST.done = true; sayText('巡巡媽媽', '太棒了！四十台無人機全部救回來了！'); later(3.2, () => sayText('大機小翔', '全部都修好了！明天我們大家一起去海邊的水上樂園玩！')); const st = 3;   // 不計時，救完就是三顆星
     $('stars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
-    $('endText').textContent = `50 台無人機全部救回來了！其中巡巡媽媽幫忙救了 ${M2.momSaved} 台。`;
-    later(0.05, () => { $('mission').innerHTML = '任務完成！<small>50 台無人機都回到機庫了</small>'; });
+    $('endText').textContent = `40 台無人機全部救回來了！其中巡巡媽媽幫忙救了 ${M2.momSaved} 台。`;
+    later(0.05, () => { $('mission').innerHTML = '任務完成！<small>40 台無人機都回到機庫了</small>'; });
     later(4.6, m2Night);
   }
   if (M2.day === 2) m2Sea(dt, t);
@@ -1845,8 +1858,8 @@ function m2Morning() {
   showTitle('隔天早上', seaWord('帶修好的無人機去海邊飛')); later(2.6, () => say(45)); later(7, () => sayText('巡巡媽媽', '修好的無人機都是防水的，今天一起去海邊的水上樂園玩水吧！')); later(11, () => sayText('大機小翔', '我也要去！小翔，我們一起飛！'));
   $('mission').innerHTML = seaWord('隔天・帶大家去海邊飛<small>按「起飛」，修好的無人機會跟著小巡</small>');
 }
-function flockSpot(k, t) {   // 50 台排成三圈，繞著小巡轉；到了海上圈圈變大、上下飛
-  const ring = k < 12 ? 0 : k < 28 ? 1 : 2, n = [12, 16, 22][ring], i = k - [0, 12, 28][ring], play = M2.sea === 'play' ? Math.min(1, M2.playT / 3) : 0;
+function flockSpot(k, t) {   // 40 台排成三圈，繞著小巡轉；到了海上圈圈變大、上下飛
+  const ring = k < 10 ? 0 : k < 24 ? 1 : 2, n = [10, 14, 16][ring], i = k - [0, 10, 24][ring], play = M2.sea === 'play' ? Math.min(1, M2.playT / 3) : 0;
   const r = [7, 11, 15][ring] * (1 + play * 0.4), a = i / n * Math.PI * 2 + t * (0.35 + play * 0.45) * (ring % 2 ? -1 : 1), c = R.root.position;
   const p = V3(c.x + Math.cos(a) * r, c.y + 0.5 + ring * 1.2 + Math.sin(t * 2 + k) * (0.4 + play * 1.4), c.z + Math.sin(a) * r);
   p.y = Math.max(p.y, Math.max(terrainH(p.x, p.z), WATER_Y) + (play > 0.5 && k % 3 === 0 ? 0.5 : 2.5));
@@ -1865,10 +1878,10 @@ function m2Sea(dt, t) {
   }
   if (M2.sea === 'play') {
     M2.playT += dt;
-    if (Math.random() < dt * 2.5) { const o = M2.list[Math.floor(Math.random() * 50)]; heartAt(o.root.position.clone().add(V3(0, 2.4, 0))); }
+    if (Math.random() < dt * 2.5) { const o = M2.list[Math.floor(Math.random() * M2.list.length)]; heartAt(o.root.position.clone().add(V3(0, 2.4, 0))); }
     if (M2.playT > 18 && !ST.done) {
       ST.done = true; M2.sea = 'over';
-      $('endText').textContent += seaWord(' 隔天，小巡、巡巡媽媽、小翔和大機小翔帶 50 台修好的無人機去海邊玩，大家玩得好開心！');
+      $('endText').textContent += seaWord(' 隔天，小巡、巡巡媽媽、小翔和大機小翔帶 40 台修好的無人機去海邊玩，大家玩得好開心！');
       later(0.05, () => { $('mission').innerHTML = seaWord('隔天的海邊飛行完成！<small>大家玩得好開心</small>'); });
       later(1.2, () => { $('end').style.display = 'flex'; });
     }
@@ -1901,14 +1914,14 @@ function m2Map() {
   if (M2.day === 2) { g.strokeStyle = '#3ddc84'; g.lineWidth = 4; g.beginPath(); g.arc(X(SEA.x), Z(SEA.z), 12, 0, Math.PI * 2); g.stroke(); }
   g.save(); g.translate(X(pos.x), Z(pos.z)); g.rotate(-ST.yaw + Math.PI); g.fillStyle = '#ffd34d'; g.strokeStyle = '#2a1a00'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
   const n = { bat: 0, crash: 0, wind: 0 }; m2Waiting().forEach(o => { if (o.found) n[o.type]++; });
-  if (M2.day === 2) { $('mapInfo').innerHTML = seaWord('隔天：帶 50 台修好的無人機飛到海邊的<b style="color:#3ddc84">綠色圓圈</b>'); return; }
+  if (M2.day === 2) { $('mapInfo').innerHTML = seaWord('隔天：帶 40 台修好的無人機飛到海邊的<b style="color:#3ddc84">綠色圓圈</b>'); return; }
   const hid = M2.list.filter(o => o.state === 'wait' && !o.found).length;
-  $('mapInfo').innerHTML = (hid ? `還有 <b>${hid}</b> 台沒找到（藍色三角形是小翔，在幫忙找）<br>` : '') + `已救 <b>${M2.saved}</b>／50　<i style="background:#e63946"></i>沒電 ${n.bat}　<i style="background:#ff9f1c"></i>撞山 ${n.crash}　<i style="background:#3d85c6"></i>強風 ${n.wind}`;
+  $('mapInfo').innerHTML = (hid ? `還有 <b>${hid}</b> 台沒找到（藍色三角形是小翔，在幫忙找）<br>` : '') + `已救 <b>${M2.saved}</b>／${M2.list.length}　<i style="background:#e63946"></i>沒電 ${n.bat}　<i style="background:#ff9f1c"></i>撞山 ${n.crash}　<i style="background:#3d85c6"></i>強風 ${n.wind}`;
 }
 function startM2() {
-  ST.stage = 0; ST.task = 0; ST.busy = 2.4; ST.ev = {}; showTitle('場景二', '50 台無人機大救援');
+  ST.stage = 0; ST.task = 0; ST.busy = 2.4; ST.ev = {}; showTitle('場景二', '40 台無人機大救援');
   Object.assign(envT, { smoke: 0, storm: 0, rain: 0, flood: 0, wind: 0, night: 0, rainbow: 0 });
-  m2Reset(); later(2.5, () => say(35));
+  m2Reset(); later(2.5, () => sayText('巡巡媽媽', '場景二！有四十台無人機等著我們去救。有的沒電，有的撞山摔下來，有的被強風吹落。用吊籃把它們一台一台載回媽媽的大機庫吧！'));
 }
 
 /* ---------- loop ---------- */
@@ -2298,7 +2311,7 @@ function step(dt) {
     if (tg && ST.flying && hdist(pos, tg) > 30) h += ` · 還有 ${Math.round(hdist(pos, tg))} 公尺`;
     if (simClock < (ST.edgeUntil || 0)) h = ST.edgeMsg;
     if (!ST.flying && !ST.ev.docked && !(k === 'home' && ST.done)) h = '按綠色的「起飛」出發';
-    const head = ST.mode === 2 ? (M2.day === 2 ? seaWord(M2.sea === 'play' || M2.sea === 'over' ? '隔天・海邊飛行' : '隔天・帶大家去海邊飛') : `場景二・無人機大救援　已救 ${M2.saved}／50`) : `${STAGES[ST.stage].name}・${STAGES[ST.stage].sub}　${T0.t}`;
+    const head = ST.mode === 2 ? (M2.day === 2 ? seaWord(M2.sea === 'play' || M2.sea === 'over' ? '隔天・海邊飛行' : '隔天・帶大家去海邊飛') : `場景二・無人機大救援　已救 ${M2.saved}／${M2.list.length}`) : `${STAGES[ST.stage].name}・${STAGES[ST.stage].sub}　${T0.t}`;
     $('mission').innerHTML = `${head}<small>${h}</small>`;
     const cb = k === 'm2' && M2.charging ? m2Nearest(pos, q => q.type === 'bat') : null;
     const showP = k === 'light' || k === 'thermal' || !!cb;
