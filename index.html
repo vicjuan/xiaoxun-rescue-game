@@ -1156,7 +1156,10 @@ function mechBuild() {
   MECH = { B, arm, wr, beam, home, yaw0, q: [], job: null, saidAt: -99, first: true, yaw: yaw0, vel: V3(0, 0, 0), flying: false };
 }
 function mechReset() { if (!MECH) return; const K = MECH; K.q.length = 0; K.job = null; K.first = true; K.flying = false; K.vel.set(0, 0, 0); K.B.root.position.copy(K.home); K.yaw = K.yaw0; K.B.root.rotation.set(0, K.yaw0, 0); K.beam.visible = false; }
-const gustOk = () => ST.mode === 2 && M2.day === 1 && ST.flying && !ST.done && M2.saved >= 2 && simClock - (M2.lastGust || -999) > 40;   // 有時候一陣大風
+const gustOk = who => ST.mode === 2 && M2.day === 1 && ST.flying && !ST.done && M2.saved >= 1 && simClock - ((M2.gustAt || {})[who] ?? -999) > 35 && simClock - (M2.lastGust ?? -999) > 12;   // 有時候一陣大風，每個人各自算
+const gustMark = who => { M2.gustAt = M2.gustAt || {}; M2.gustAt[who] = simClock; M2.lastGust = simClock; };
+// 載著無人機的時候出事：無人機掉回地上，等一下再去救
+function dropCarry(o) { if (!o) return; const gx = o.root.position.x, gz = o.root.position.z; o.home = V3(gx, Math.max(terrainH(gx, gz), WATER_Y) + 1.3, gz); o.x = gx; o.z = gz; o.tree = null; o.state = 'wait'; o.found = true; m2Pose(o); o.icon.visible = true; }
 const waitFix = who => !!MECH && ((MECH.job && MECH.job.o.who === who) || MECH.q.some(o => o.who === who));   // 等大機小翔修好才出門
 const mechTarget = o => o.who === 'xiao' ? R.root.position : o.who === 'mom' ? M.root.position : o.who === 'xiang' ? XI.root.position : o.root.position;
 function mechRoute(tg) {   // 進出大機庫走前面的大門，不穿牆；在外面要經過大機庫就先飛高，從屋頂上面過去
@@ -1310,7 +1313,7 @@ function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0; M2.day = 1; M2.sea = null; M2.playT = 0;
   M2.list.forEach(o => { o.state = 'wait'; o.prog = 0; o.anim = 0; o.rotors.forEach(b => { b.visible = true; }); m2Pose(o); o.root.visible = ST.mode === 2; o.found = hdist(o.home, DOCK) < 70; o.icon.visible = ST.mode === 2 && o.found; });
   M2.cRope.visible = false;
-  M2.repair = false; ['xiao', 'mom', 'xiang'].forEach(w => { if (BROKE[w]) { BROKE[w] = false; propsBroken(w, false); } }); M2.lastGust = simClock; M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0; M2.shake = null; M2.cargo = []; M2.carried = null; M2.fall = null; M2.big = null; BR.forEach(m => { m.visible = false; }); mechReset();
+  M2.repair = false; ['xiao', 'mom', 'xiang'].forEach(w => { if (BROKE[w]) { BROKE[w] = false; propsBroken(w, false); } }); M2.lastGust = simClock; M2.gustAt = {}; M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0; M2.shake = null; M2.cargo = []; M2.carried = null; M2.fall = null; M2.big = null; BR.forEach(m => { m.visible = false; }); mechReset();
   M2.momBat = 100; M2.momState = 'ok'; M2.momDownP = null; M2.saidAt = -99;
   if (typeof XI !== 'undefined') xiangReset();
 }
@@ -1490,6 +1493,7 @@ function xiangStep(dt, t) {
   const d = tgt.clone().sub(p), dist = d.length(), sp = X.job && X.job.phase === 'carry' ? 10 : 17;
   X.vel.lerp(dist > 0.01 ? d.multiplyScalar(Math.min(sp, dist * 1.6) / dist) : V3(0, 0, 0), 1 - Math.exp(-dt * 2.2));
   p.addScaledVector(X.vel, dt);
+  if (!land && (env.wind || 0) > 0.02) { p.x += env.wind * (3.2 + Math.sin(t * 1.3) * 2) * dt; p.y += Math.sin(t * 2.1) * env.wind * 1.2 * dt; X.bank += Math.sin(t * 3.3) * env.wind * 0.9 * dt; }   // 颳風：小翔比較輕，會被吹得搖搖晃晃
   const onGround = land && hdist(p, tgt) < 1.6 && p.y - tgt.y < 0.6;
   if (!onGround) p.y = Math.max(p.y, Math.max(terrainH(p.x, p.z), WATER_Y) + (land ? 0 : 4));
   X.landed = onGround;
@@ -1513,7 +1517,9 @@ function xiangStep(dt, t) {
     else if (!X.landed) X.bat = Math.max(0, X.bat - (X.job && X.job.phase === 'carry' ? 0.3 : 0.2) * dt);
     if (X.state === 'home' && X.landed && X.bat >= 99.5 && !waitFix('xiang')) { X.state = 'ok'; xiangSay('充飽電了，我再去幫忙找！'); }
     if (X.state === 'ok' && X.bat <= 0 && !X.job && !M2.fall && isWet(p)) fallIn('xiang', p);
-    if (X.state === 'ok' && !X.landed && !victim('xiang') && !(X.job && X.job.phase === 'carry') && gustOk() && !inHangar(p.x, p.z, -6) && hdist(p, XP) > 12 && Math.random() < dt / 30) { M2.lastGust = simClock; accident('xiang', p, accWhere(p)); }
+    if (X.state === 'ok' && !X.landed && !victim('xiang') && gustOk('xiang') && !inHangar(p.x, p.z, -6) && hdist(p, XP) > 7 && Math.random() < dt * (M2.fall || M2.big ? 1 / 8 : 1 / 14) * (1 + 2 * (env.wind || 0))) {
+      gustMark('xiang'); if (X.job && X.job.phase === 'carry') { dropCarry(X.job.o); X.job = null; xRope.visible = false; } accident('xiang', p, (env.wind || 0) > 0.3 && Math.random() < 0.6 ? 'wind' : accWhere(p));
+    }
     if (X.state === 'ok' && X.bat < 12 && !X.job) {
       const gy = terrainH(p.x, p.z);
       if (gy > WATER_Y + 0.3 && !inHangar(p.x, p.z, -3) && !overPond(p.x, p.z) && !overRiver(p.x, p.z)) {
@@ -1746,7 +1752,7 @@ function m2Power(dt) {
     if (momOnPad) M2.momBat = Math.min(100, M2.momBat + 6 * dt);
     else if (M2.momState !== 'down') M2.momBat = Math.max(0, M2.momBat - (M2.momJob && M2.momJob.phase === 'carry' ? 0.42 : 0.3) * dt);
     if (M2.momState === 'ok' && M2.momBat <= 0 && !M2.momJob && !M2.fall && isWet(mpos)) fallIn('mom', mpos);
-    if (M2.momState === 'ok' && !momOnPad && !victim('mom') && !(M2.momJob && M2.momJob.phase === 'carry') && gustOk() && !inHangar(mpos.x, mpos.z, -6) && hdist(mpos, DOCK) > 12 && Math.random() < dt / 30) { M2.lastGust = simClock; accident('mom', mpos, accWhere(mpos)); }
+    if (M2.momState === 'ok' && !momOnPad && !victim('mom') && !(M2.momJob && M2.momJob.phase === 'carry') && gustOk('mom') && !inHangar(mpos.x, mpos.z, -6) && hdist(mpos, DOCK) > 12 && Math.random() < dt * (M2.fall || M2.big ? 1 / 14 : 1 / 30) * (1 + 2 * (env.wind || 0))) { gustMark('mom'); accident('mom', mpos, (env.wind || 0) > 0.3 && Math.random() < 0.6 ? 'wind' : accWhere(mpos)); }
     if (M2.momState === 'home' && momOnPad && M2.momBat >= 99.5 && !waitFix('mom')) { M2.momState = 'ok'; sayText('巡巡媽媽', '充飽電了！我可以再出去幫忙。'); }
   }
   // 分電：飛到沒電的媽媽或小翔旁邊，按住「充電」
