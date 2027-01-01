@@ -64,6 +64,7 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .act{width:clamp(70px,16vw,96px);aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.7);font:700 clamp(14px,3vw,18px)/1.1 var(--body);color:#fff;touch-action:none;cursor:pointer}
 .act.spray{background:#2f8fd8}
 .act.hook{background:#e08a1e}
+.act.where{background:#f2b51b;color:#3a2a00;animation:wherePulse 1.2s ease-in-out infinite}@keyframes wherePulse{50%{transform:scale(1.07)}}.btns #where{grid-column:1;grid-row:1}
 .act.fly{background:#2fa35a}
 .act.fly.land{background:#7a5bd1}
 .act:disabled{opacity:.45}
@@ -190,6 +191,7 @@ body.us .say{bottom:clamp(150px,33%,240px)}
       <button class="act fly" id="fly" type="button">起飛</button>
       <button class="act hook" id="hook" type="button">吊籃</button>
       <button class="act spray" id="spray" type="button">灑水</button>
+      <button class="act where" id="where" type="button" style="display:none">你在<br>哪裡？</button>
     </div>
     <div class="gauges" id="gauges">
       <svg class="speedo" viewBox="0 0 120 120" aria-label="速度表">
@@ -918,6 +920,28 @@ sprayBtn.addEventListener('pointerdown', e => { ST.spraying = true; sprayBtn.cla
 const sprayEnd = () => { ST.spraying = false; sprayBtn.classList.remove('on'); };
 sprayBtn.addEventListener('pointerup', sprayEnd); sprayBtn.addEventListener('pointercancel', sprayEnd);
 $('hook').addEventListener('click', () => hookAction());
+/* 「你在哪裡？」：巡巡媽媽或小翔出事、小巡找不到她們時，按一下就喊她們，只有出事的那個會回答，還會亮起一道光 */
+const BEACONS = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 60, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.userData.until = 0; scene.add(m); return m; });
+const lostOnes = () => ['mom', 'xiang'].filter(w => { if (ST.mode !== 2) return false; const F = M2.fall, v = bigGet(w); return (F && F.who === w && F.phase === 'wait') || (v && !v.picked); });
+function whereAsk() {
+  const L = lostOnes(); if (!L.length) return;
+  if (M2.fall) M2.fall.said = simClock + 3 * L.length;   // 先讓她們回答，提示晚一點再說
+  sayText('小巡', L.map(w => w === 'mom' ? '巡巡媽媽，你在哪裡？' : '小翔，你在哪裡？').join(''));
+  L.forEach((w, i) => later(1.8 + i * 3.6, () => {
+    if (!lostOnes().includes(w)) return;
+    const p = posOf(w), dx = p.x - pos.x, dz = p.z - pos.z, f = dx * Math.sin(ST.yaw) + dz * Math.cos(ST.yaw), r = -dx * Math.cos(ST.yaw) + dz * Math.sin(ST.yaw), dist = Math.hypot(dx, dz);
+    const fb = f > Math.abs(r) * 0.5 ? '前' : f < -Math.abs(r) * 0.5 ? '後' : '', lr = r > Math.abs(f) * 0.5 ? '右' : r < -Math.abs(f) * 0.5 ? '左' : '';
+    const dir = dist < 12 ? '就在你旁邊' : `在你的${lr}${fb}${lr && fb ? '方' : '面'}，大約 ${Math.max(10, Math.round(dist / 10) * 10)} 公尺`;
+    const place = isWet(p) ? '我在水裡漂' : (LAND.trees || []).some(([x, z, sz]) => Math.hypot(p.x - x, p.z - z) < sz + 4) && !LAND.desert ? '我在樹旁邊' : terrainH(p.x, p.z) > 7 ? (LAND.desert ? '我在沙丘上' : '我在山坡上') : '我在地上';
+    sayText(NAME[w], `我在這裡！${dir}，${place}。你看，我亮起黃色的光了！`);
+    const b = BEACONS[w === 'mom' ? 0 : 1]; b.position.set(p.x, p.y + 30, p.z); b.visible = true; b.userData.until = simClock + 8; b.userData.who = w;
+  }));
+}
+$('where').addEventListener('click', whereAsk);
+function whereStep() {
+  $('where').style.display = lostOnes().length ? '' : 'none';
+  BEACONS.forEach(b => { if (!b.visible) return; if (simClock > b.userData.until || !lostOnes().includes(b.userData.who)) { b.visible = false; return; } const p = posOf(b.userData.who); b.position.set(p.x, p.y + 30, p.z); b.material.opacity = 0.2 + 0.25 * Math.abs(Math.sin(simClock * 4)); });
+}
 const SPEED_MIN = 6, SPEED_MAX = 26, ALT_MIN = 2, ALT_MAX = 30;
 function overWater() { return overRiver(pos.x, pos.z) || overPond(pos.x, pos.z) || (terrainH(pos.x, pos.z) < WATER_Y - 0.3 && hdist(pos, DOCK) > 6) || (env.flood > 0.1 && terrainH(pos.x, pos.z) < floodY() && hdist(pos, DOCK) > 3.5); }
 function flyUI() { const b = $('fly'); b.textContent = ST.flying ? '降落' : '起飛'; b.classList.toggle('land', ST.flying); }
@@ -1816,7 +1840,7 @@ function m2Power(dt) {
 function m2Step(dt, t) {
   M2.charging = false; M2.cRope.visible = false;
   CARRY.hookRope.visible = CARRY.hook.visible = CARRY.clawArm.visible = CARRY.claw.visible = false;
-  mechStep(dt); desertStep(t);
+  mechStep(dt); desertStep(t); whereStep();
   handshake(dt);
   if (ST.mode !== 2) return;
   m2Power(dt);
