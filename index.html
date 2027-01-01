@@ -927,15 +927,15 @@ function whereAsk() {
   const L = lostOnes(); if (!L.length) return;
   if (M2.fall) M2.fall.said = simClock + 3 * L.length;   // 先讓她們回答，提示晚一點再說
   sayText('小巡', L.map(w => w === 'mom' ? '巡巡媽媽，你在哪裡？' : '小翔，你在哪裡？').join(''));
-  L.forEach((w, i) => later(1.8 + i * 3.6, () => {
-    if (!lostOnes().includes(w)) return;
-    const p = posOf(w), dx = p.x - pos.x, dz = p.z - pos.z, f = dx * Math.sin(ST.yaw) + dz * Math.cos(ST.yaw), r = -dx * Math.cos(ST.yaw) + dz * Math.sin(ST.yaw), dist = Math.hypot(dx, dz);
-    const fb = f > Math.abs(r) * 0.5 ? '前' : f < -Math.abs(r) * 0.5 ? '後' : '', lr = r > Math.abs(f) * 0.5 ? '右' : r < -Math.abs(f) * 0.5 ? '左' : '';
-    const dir = dist < 12 ? '就在你旁邊' : `在你的${lr}${fb}${lr && fb ? '方' : '面'}，大約 ${Math.max(10, Math.round(dist / 10) * 10)} 公尺`;
-    const place = '我' + placeWord(p);
-    sayText(NAME[w], `我在這裡！${dir}，${place}。你看，我亮起黃色的光了！`);
-    const b = BEACONS[w === 'mom' ? 0 : 1]; b.position.set(p.x, p.y + 30, p.z); b.visible = true; b.userData.until = simClock + 8; b.userData.who = w;
-  }));
+  L.forEach((w, i) => later(1.8 + i * 3.6, () => { if (lostOnes().includes(w)) whereTell(w, false); }));
+}
+// 出事的巡巡媽媽或小翔說自己在哪裡（在小巡的哪一邊、多遠、在水裡還是山坡上），還亮起黃色的光
+function whereTell(w, auto) {
+  const p = posOf(w), dx = p.x - pos.x, dz = p.z - pos.z, f = dx * Math.sin(ST.yaw) + dz * Math.cos(ST.yaw), r = -dx * Math.cos(ST.yaw) + dz * Math.sin(ST.yaw), dist = Math.hypot(dx, dz);
+  const fb = f > Math.abs(r) * 0.5 ? '前' : f < -Math.abs(r) * 0.5 ? '後' : '', lr = r > Math.abs(f) * 0.5 ? '右' : r < -Math.abs(f) * 0.5 ? '左' : '';
+  const dir = dist < 12 ? '就在你旁邊' : `在你的${lr}${fb}${lr && fb ? '方' : '面'}，大約 ${Math.max(10, Math.round(dist / 10) * 10)} 公尺`;
+  sayText(NAME[w], `${auto ? '小巡，跟著我吧！' : ''}我在這裡！${dir}，我${placeWord(p)}。你看，我亮起黃色的光了！`);
+  const b = BEACONS[w === 'mom' ? 0 : 1]; b.position.set(p.x, p.y + 30, p.z); b.visible = true; b.userData.until = simClock + 8; b.userData.who = w;
 }
 $('where').addEventListener('click', whereAsk);
 const placeWord = p => isWet(p) ? '在水裡漂' : (LAND.trees || []).some(([x, z, sz]) => Math.hypot(p.x - x, p.z - z) < sz + 4) && !LAND.desert ? '在樹旁邊' : terrainH(p.x, p.z) > 7 ? (LAND.desert ? '在沙丘上' : '在山坡上') : '在地上';
@@ -953,6 +953,11 @@ function whereStep(dt) {
       const b = BEACONS[2]; b.visible = true; b.userData.until = simClock + 8; b.userData.who = 'xiao';
     }
   }
+  lostOnes().forEach(w => {   // 出事的那個自己說「小巡，跟著我吧！我在……」
+    const v = M2.fall && M2.fall.who === w ? M2.fall : bigGet(w); if (!v) return;
+    v.tellT = (v.tellT ?? 3.2) - dt;
+    if (v.tellT <= 0) { v.tellT = 15; if (hdist(pos, posOf(w)) > 20) { if (M2.fall) M2.fall.said = simClock + 2; whereTell(w, true); } }
+  });
   BEACONS.forEach(b => { if (!b.visible) return; if (simClock > b.userData.until || (b.userData.who === 'xiao' ? !xv : !lostOnes().includes(b.userData.who))) { b.visible = false; return; } const p = posOf(b.userData.who); b.position.set(p.x, p.y + 30, p.z); b.material.opacity = 0.2 + 0.25 * Math.abs(Math.sin(simClock * 4)); });
 }
 const SPEED_MIN = 6, SPEED_MAX = 26, ALT_MIN = 2, ALT_MAX = 30;
@@ -1633,7 +1638,6 @@ function fallIn(who, p, crash) {
   if (XI.job && XI.job.phase === 'go') XI.job = null;
   if (who === 'mom' || who === 'xiang') {   // 沒事的那個先說「跟著我吧」，帶小巡飛過去找
     const g = who === 'mom' ? 'xiang' : 'mom'; M2.fall.guide = g;
-    later(2.6, () => { const F = M2.fall; if (F && F.guide === g && F.phase === 'wait' && hdist(R.root.position, F.p) > 30) sayText(NAME[g], `小巡，跟著我吧！我帶你去找${NAME[who]}！`); });
   }
   if (who === 'xiao' && crash) { M2.rth = false; sayText('小巡', `哎呀，好痛！我${ACC[crash] || '撞到山'}，掉下來了！螺旋槳斷掉了，飛不起來…媽媽、小翔，救命！`); later(2.6, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起去把你吊回家！'); }); }
   else if (who === 'xiao') { M2.rth = false; sayText('小巡', '哎呀！我掉到水裡了！媽媽、小翔，救命！'); later(1.8, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起來救你！'); }); }
