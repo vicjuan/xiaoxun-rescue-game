@@ -1458,7 +1458,7 @@ function xiangStep(dt, t) {
   const home = V3(XP.x, XP_TOP, XP.z);
   let tgt = null, land = false;
   if ((M2.fall && M2.fall.who === 'xiang') || bigGet('xiang')) {   // 在水裡漂、躺在山上，或被吊著走
-    p.copy(bigGet('xiang') ? bigPos('xiang') : fallPos('xiang')); X.root.rotation.set(0.15, X.yaw, 0.1); X.spin = 0; X.landed = false; X.discs.forEach(c => { c.visible = false; });
+    p.copy(bigGet('xiang') ? bigPos('xiang') : fallPos('xiang')); X.vel.set(0, 0, 0); X.root.rotation.set(0.15, X.yaw, 0.1); X.spin = 0; X.landed = false; X.discs.forEach(c => { c.visible = false; });
     const on = Math.floor(t * 5) % 2 === 0; X.leds.forEach(m => m.color.setHex(on ? 0xffe14a : 0x2a2a2a)); X.nav[0].color.setHex(on ? 0xff3b30 : 0x3a0d0b); X.nav[1].color.setHex(on ? 0x34e06a : 0x0b3a17); return;   // 閃閃閃，讓大家看到小翔在哪裡
   }
   if (M2.fall && !(X.job && X.job.phase === 'carry')) tgt = fallPos('xiang');
@@ -1661,7 +1661,7 @@ function bigFinish() {
     const fix = v.crash || !v.empty && !v.crash;   // 撞壞或泡水的都要修；沒電的只要充電
     if (v.who === 'xiao') { ST.flying = false; pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.vel.set(0, 0, 0); flyUI(); if (fix) { M2.repair = true; MECH.q.push({ who: 'xiao', water: !v.crash }); } }
     if (v.who === 'mom') { M2.momState = 'home'; M2.momBat = Math.max(M2.momBat, 15); M2.momJob = null; M.root.position.copy(MOM_PAD).add(V3(0, 2.75 * 1.45 + 0.1, 0)); if (fix) MECH.q.push({ who: 'mom', crash: v.crash }); }
-    if (v.who === 'xiang') { XI.state = 'home'; XI.bat = Math.max(XI.bat, 15); XI.job = null; XI.root.position.set(XP.x, XP_TOP, XP.z); if (fix) MECH.q.push({ who: 'xiang', crash: v.crash }); }
+    if (v.who === 'xiang') { XI.state = 'home'; XI.bat = Math.max(XI.bat, 15); XI.job = null; XI.root.position.set(XP.x, XP_TOP, XP.z); XI.vel.set(0, 0, 0); XI.landed = true; if (fix) MECH.q.push({ who: 'xiang', crash: v.crash }); }
   });
   sayText('大機小翔', '大家都到家了！我馬上幫大家修好。');
 }
@@ -1717,8 +1717,9 @@ function fallHook() {   // 小巡按「吊籃」：一起吊起來／放到家
   }
   const atHome = F.who === 'mom' ? (inHangar(pos.x, pos.z, -4) || hdist(pos, MOM_PAD) < 10) : hdist(pos, XP) < 10;
   if (!atHome) { sayText('巡巡媽媽', F.who === 'mom' ? '把媽媽載回大機庫，再按「吊籃」放下來。' : '把小翔載回小巡家旁邊的藍色停機坪，再按「吊籃」放下來。'); return; }
-  if (F.who === 'mom') { M2.momState = 'home'; M2.momBat = Math.max(M2.momBat, 15); MECH.q.unshift({ who: 'mom', crash: F.crash }); sayText('巡巡媽媽', F.crash ? '謝謝小巡和小翔！等大機小翔幫我換新的螺旋槳。' : '謝謝小巡和小翔！我先去充電，晾乾翅膀。'); }
-  else { XI.state = 'home'; XI.bat = Math.max(XI.bat, 15); MECH.q.unshift({ who: 'xiang', crash: F.crash }); XI.root.position.set(XP.x, XP_TOP, XP.z); sayText('小翔', '謝謝小巡和媽媽！我先在停機坪充電。'); }
+  if (F.who === 'mom') { M2.momState = 'home'; M2.momBat = Math.max(M2.momBat, 15); M.root.position.copy(MOM_PAD).add(V3(0, 2.75 * 1.45 + 0.1, 0)); M.body.rotation.z = 0;   // 直接放到停機坪上，螺旋槳壞了不能自己飛
+    MECH.q.unshift({ who: 'mom', crash: F.crash }); sayText('巡巡媽媽', F.crash ? '謝謝小巡和小翔！等大機小翔幫我換新的螺旋槳。' : '謝謝小巡和小翔！我先去充電，晾乾翅膀。'); }
+  else { XI.state = 'home'; XI.bat = Math.max(XI.bat, 15); MECH.q.unshift({ who: 'xiang', crash: F.crash }); XI.root.position.set(XP.x, XP_TOP, XP.z); XI.vel.set(0, 0, 0); XI.landed = true; sayText('小翔', '謝謝小巡和媽媽！我先在停機坪充電。'); }
   M2.fall = null; ST.carry = M2.cargo.length ? 'drone' : null;
 }
 function fallStep(dt) {
