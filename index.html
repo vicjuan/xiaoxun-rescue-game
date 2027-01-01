@@ -1247,6 +1247,7 @@ function mechStep(dt) {
   if (BROKE[J.o.who] && !J.o.water) { BROKE[J.o.who] = false; propsBroken(J.o.who, false); }
   if (J.o.who === 'xiao') { M2.repair = false; sayText('大機小翔', J.o.water ? '小巡修好了，翅膀也擦乾了！可以再飛了！' : '換好新的螺旋槳了！小巡可以再飛了！'); return; }
   if (J.o.who === 'mom') { sayText('大機小翔', J.o.crash ? '巡巡媽媽的螺旋槳換好新的了！' : '巡巡媽媽修好了，翅膀也擦乾了！'); return; }
+  if (J.o.who === 'xiang' && M2.xsay) { M2.xsay = false; later(2.8, () => sayText('小翔', '謝謝媽媽！我再幫忙找一找，有沒有壞掉的無人機，再幫忙救回來喲！')); }
   if (J.o.who === 'xiang') { sayText('大機小翔', J.o.crash ? '小翔，媽媽幫你換好新的螺旋槳了！' : '小翔，媽媽幫你修好了！翅膀也擦乾了！'); return; }
   J.o.body.rotation.z = 0;
   if (K.first) { K.first = false; K.saidAt = t; sayText('大機小翔', '我是小翔的媽媽，大機小翔！救回來的無人機，我飛過去一台一台修好！'); }
@@ -1711,6 +1712,8 @@ function bigFinish() {
     if (v.who === 'xiang') { XI.state = 'home'; XI.bat = Math.max(XI.bat, 15); XI.job = null; XI.root.position.set(XP.x, XP_TOP, XP.z); XI.vel.set(0, 0, 0); XI.landed = true; if (fix) MECH.q.push({ who: 'xiang', crash: v.crash }); }
   });
   sayText('大機小翔', '大家都到家了！我馬上幫大家修好。');
+  const xLine = () => sayText('小翔', '我再幫忙找一找，有沒有壞掉的無人機，再幫忙救回來喲！');
+  if (waitFix('xiang') || BROKE.xiang) M2.xsay = true; else later(2.8, xLine);
 }
 /* 撞到山：螺旋槳斷掉，斷掉的碎片掉到地上 */
 const BROKE = { xiao: false, mom: false, xiang: false }, DEBRIS = [];
