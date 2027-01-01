@@ -1314,7 +1314,7 @@ function m2Reset() {
   M2.saved = 0; M2.momSaved = 0; M2.momNext = 25; M2.momJob = null; M2.said = {}; M2.half = false; M2.slotN = 0; M2.day = 1; M2.sea = null; M2.playT = 0;
   M2.list.forEach(o => { o.state = 'wait'; o.prog = 0; o.anim = 0; o.rotors.forEach(b => { b.visible = true; }); m2Pose(o); o.root.visible = ST.mode === 2; o.found = hdist(o.home, DOCK) < 70; o.icon.visible = ST.mode === 2 && o.found; });
   M2.cRope.visible = false;
-  M2.repair = false; ['xiao', 'mom', 'xiang'].forEach(w => { if (BROKE[w]) { BROKE[w] = false; propsBroken(w, false); } }); M2.lastGust = simClock; M2.gustAt = {}; M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0; M2.shake = null; M2.cargo = []; M2.carried = null; M2.fall = null; M2.big = null; BR.forEach(m => { m.visible = false; }); mechReset();
+  M2.repair = false; ['xiao', 'mom', 'xiang'].forEach(w => { if (BROKE[w]) { BROKE[w] = false; propsBroken(w, false); } }); M2.lastGust = simClock; M2.gustAt = {}; M2.bat = 100; M2.rth = false; M2.warned = false; M2.lowSaid = 0; M2.shake = null; M2.cargo = []; M2.carried = null; M2.fall = null; M2.big = null; BR.forEach(m => { m.visible = false; }); HR.forEach(m => { m.visible = false; }); mechReset();
   M2.momBat = 100; M2.momState = 'ok'; M2.momDownP = null; M2.saidAt = -99;
   if (typeof XI !== 'undefined') xiangReset();
 }
@@ -1599,6 +1599,17 @@ function fallIn(who, p, crash) {
   else sayText('小翔', crash ? `哎呀，好痛！我${ACC[crash] || '撞到山'}，螺旋槳斷掉了！小巡和媽媽，快一起來救我！` : '哎呀！我沒電掉到水裡了！小巡和媽媽，快一起來救我！');
 }
 const fbob = t => Math.sin(t * 2.4) * 0.18;
+const HR = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), std(0x5a4632)); m.visible = false; scene.add(m); return m; });
+// 修好的無人機也飛出來，每個受傷的朋友旁邊來兩台，幫忙一起拉
+function bigHelpers() {
+  const G = M2.big; if (!G) return;
+  const free = M2.list.filter(o => o.state === 'parked' && !MECH.q.includes(o) && !(MECH.job && MECH.job.o === o));
+  G.list.forEach(v => {
+    const have = M2.list.filter(o => o.state === 'helper' && o.hv === v.who).length;
+    for (let k = have; k < 2 && free.length; k++) { const o = free.shift(); o.state = 'helper'; o.hv = v.who; o.side = k ? 1 : -1; o.setFace('open'); }
+  });
+  if (M2.list.some(o => o.state === 'helper')) later(1.5, () => { if (M2.big) sayText('大機小翔', '修好的無人機，一起來幫忙拉！'); });
+}
 const BR = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), std(0x3a2e24)); m.visible = false; scene.add(m); return m; });
 const NAME = { xiao: '小巡', mom: '巡巡媽媽', xiang: '小翔' }, names = l => { const a = l.map(v => NAME[v.who]); return a.length > 1 ? a.slice(0, -1).join('、') + '和' + a[a.length - 1] : a[0]; };
 function bigVictim(who, kind, cur) {
@@ -1610,6 +1621,7 @@ function startBig(who, kind) {
   const old = F.phase === 'wait' ? { who: F.who, kind: F.kind, crash: F.crash, empty: F.empty, p: F.p.clone(), y0: cur.y, t: 9, picked: false } : bigVictim(F.who, F.crash ? (F.empty ? 'empty' : 'mountain') : 'water', cur);
   M2.fall = null; FR.forEach(r => { r.visible = false; }); ST.carry = M2.cargo.length ? 'drone' : null;
   M2.big = { list: [old], phase: 'pick' };
+  later(0.1, bigHelpers);
   if (MECH.job) { if (!MECH.job.o.who || !victim(MECH.job.o.who)) MECH.q.unshift(MECH.job.o); MECH.job = null; }
   addBig(who, kind);
   later(2.2, () => { if (M2.big) sayText('大機小翔', `${names(M2.big.list)}都掉下來了！別怕，大機小翔來了，我一次把大家都吊回家！`); });
@@ -1617,12 +1629,12 @@ function startBig(who, kind) {
 function soloBig(who, kind) {
   M2.big = { list: [], phase: 'pick' };
   if (MECH.job) { if (!MECH.job.o.who || MECH.job.o.who !== who) MECH.q.unshift(MECH.job.o); MECH.job = null; }
-  addBig(who, kind, true);
+  addBig(who, kind, true); later(0.1, bigHelpers);
   const busy = ['xiao', 'mom', 'xiang'].filter(w => w !== who && !canHelp(w)).map(w => NAME[w]).join('和');
   later(2.2, () => { if (M2.big) sayText('大機小翔', `${busy}還在等修理，不能去救。別怕，大機小翔來救你！`); });
 }
 function addBig(who, kind, first) {
-  const v = bigVictim(who, kind === 'splash' ? 'water' : kind, posOf(who).clone()); M2.big.list.push(v); M2.big.phase = 'pick';
+  const v = bigVictim(who, kind === 'splash' ? 'water' : kind, posOf(who).clone()); M2.big.list.push(v); M2.big.phase = 'pick'; if (!first) later(0.1, bigHelpers);
   if (v.crash) { BROKE[who] = true; propsBroken(who, true); snapProps(posOf(who), who); }
   if (who === 'xiao') { M2.rth = false; }
   if (who === 'mom' && M2.momJob && M2.momJob.phase === 'go') M2.momJob = null;
@@ -1654,10 +1666,20 @@ function bigStep(dt) {
   K.vel.lerp(d.clone().multiplyScalar(Math.min(1, vmax / Math.max(dl, 0.001))), Math.min(1, dt * 3)); p.addScaledVector(K.vel, dt); K.flying = true;
   if (Math.hypot(K.vel.x, K.vel.z) > 1) { const want = Math.atan2(-K.vel.x, -K.vel.z); let dy = want - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy * Math.min(1, dt * 4); }
   B.root.rotation.set(0, K.yaw, 0); B.props.forEach((b, i) => { b.rotation.y = t * 30 + i; }); B.discs.forEach(c => { c.visible = true; });
+  HR.forEach(m => { m.visible = false; }); let h = 0;
+  const top = v => bigPos(v.who).add(V3(0, v.who === 'mom' ? 4.2 : 1.3, 0));
+  M2.list.forEach(o => { if (o.state !== 'helper' || h >= HR.length) return; const v = bigGet(o.hv); if (!v || !v.picked || o.root.position.distanceTo(top(v)) > 9) return; hsPut(HR[h], o.root.position.clone().add(V3(0, -0.3, 0)), top(v)); HR[h].visible = true; h++; });
+  const picked = G.list.filter(v => v.picked);
+  if (picked.length) {   // 沒受傷的媽媽、小翔、小巡也用繩子幫忙拉
+    const pull = (from, v) => { if (h < HR.length && from.distanceTo(top(v)) < 16) { hsPut(HR[h], from, top(v)); HR[h].visible = true; h++; } };
+    if (!bigGet('mom') && M2.momState === 'ok') pull(M.root.position.clone().add(V3(0, -3.4, 0)), picked[0]);
+    if (!bigGet('xiang') && XI.state === 'ok') pull(XI.root.position.clone().add(V3(0, -0.3, 0)), picked[picked.length - 1]);
+    if (!bigGet('xiao') && ST.flying) pull(R.root.position.clone().add(V3(0, -1.2, 0)), picked[Math.floor(picked.length / 2)]);
+  }
   let r = 0; G.list.forEach(v => { if (!v.picked || r > 2) return; hsPut(BR[r], p.clone().add(V3(0, -0.5, 0)), bigPos(v.who).add(V3(0, v.who === 'mom' ? 4.2 : 1.3, 0))); BR[r].visible = true; r++; });
 }
 function bigFinish() {
-  const G = M2.big; M2.big = null; BR.forEach(m => { m.visible = false; });
+  const G = M2.big; M2.big = null; BR.forEach(m => { m.visible = false; }); HR.forEach(m => { m.visible = false; }); M2.list.forEach(o => { if (o.state === 'helper') o.state = 'return'; });
   G.list.forEach(v => {
     const fix = v.crash || !v.empty && !v.crash;   // 撞壞或泡水的都要修；沒電的只要充電
     if (v.who === 'xiao') { ST.flying = false; pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.vel.set(0, 0, 0); flyUI(); if (fix) { M2.repair = true; MECH.q.push({ who: 'xiao', water: !v.crash }); } }
@@ -1830,6 +1852,24 @@ function m2Step(dt, t) {
       o.root.position.copy(A).lerp(B, e); o.root.position.y += arc;
       o.body.rotation.set(0, 0, 0); o.root.rotation.y = Math.atan2(B.x - A.x, B.z - A.z) || 0; o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(d => { d.visible = u < 0.97; });
       if (u >= 1) { o.state = 'parked'; o.root.rotation.y = 0; o.discs.forEach(d => { d.visible = false; }); }
+    } else if (o.state === 'helper' || o.state === 'return') {   // 修好的無人機飛出來幫忙拉，拉完再飛回機庫
+      const p = o.root.position; let tg = null;
+      if (o.state === 'helper') { const v = bigGet(o.hv); if (!v) o.state = 'return'; else tg = (v.picked ? bigPos(o.hv) : v.p.clone().add(V3(0, v.who === 'mom' ? 4 : 2, 0))).add(V3(o.side * 2.8, v.picked ? 3.2 : 5.5, o.side * 0.9)); }
+      if (o.state === 'return') tg = o.slot.clone();
+      const pin = inHangar(p.x, p.z, 0) && p.y < HG.floor + archH(p.x) - 0.3, tin = o.state === 'return', door = V3(o.slot.x, HG.floor + 4.2, HG.z + HG.hd + 6);
+      let direct = false;
+      if (!tin) { if (!o.out && (pin || p.distanceTo(door) < 1.5)) { if (p.distanceTo(door) < 1.5) o.out = true; else tg = door; } else o.out = true; o.rin = 0; }   // 先從前面的大門飛出去
+      else { o.out = false; if (!o.rin) { if (p.distanceTo(door) < 1.5) o.rin = 1; else tg = door.clone(); } if (o.rin) { tg = o.slot.clone(); direct = true; } }   // 回來：先到大門口，再飛進去停好
+      if (!direct && !pin && tg !== door) {   // 在外面要經過大機庫，就從屋頂上面飛過去
+        const roof = HG.floor + HG.h + 3;
+        for (let u = 0.1; u <= 1.001; u += 0.15) { const x = p.x + (tg.x - p.x) * u, z = p.z + (tg.z - p.z) * u; if (inHangar(x, z, -3)) { tg = p.y < roof - 1 ? V3(p.x, roof, p.z) : tg.clone().setY(Math.max(tg.y, roof)); break; } }
+      }
+      const d = tg.clone().sub(p), dl = d.length(), step = (pin ? 7 : 15) * dt;
+      if (dl > 0.02) p.addScaledVector(d, Math.min(1, step / dl));
+      if (!pin && !direct) p.y = Math.max(p.y, Math.max(terrainH(p.x, p.z), WATER_Y) + 1.5);
+      o.root.scale.setScalar(lerp(o.root.scale.x, pin ? 1.3 : 2.2, Math.min(1, dt * 3))); if (dl > 0.3) o.root.rotation.y = Math.atan2(d.x, d.z);
+      o.body.rotation.set(0, 0, 0); o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(c => { c.visible = true; });
+      if (o.state === 'return' && p.distanceTo(o.slot) < 0.08) { o.state = 'parked'; o.rin = 0; o.out = false; p.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(c => { c.visible = false; }); }
     } else if (o.state === 'parked') { const hp = 0.32 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
   }
   if (M2.saved >= M2.list.length && !ST.done && M2.day === 1 && !M2.big && !M2.fall && !(MECH && (MECH.job || MECH.q.length))) {
@@ -1854,7 +1894,7 @@ function m2Morning() {
   if (ST.mode !== 2 || M2.sea !== 'night') return;
   ST.vel.set(0, 0, 0); pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.yaw = Math.PI; ST.camYaw = Math.PI; ST.flying = false; ST.altT = 9; ST.startDome = 1; ST.carry = null; flyUI();
   M.root.position.copy(MOM_PAD).add(V3(0, 2.75 * 1.45 + 0.1, 0)); M2.momJob = null;
-  M2.list.forEach(o => { if (o.state === 'home') { o.state = 'parked'; o.root.position.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(d => { d.visible = false; }); } o.eyeM.color.set(0x44ff88); });
+  M2.list.forEach(o => { if (o.state === 'home' || o.state === 'helper' || o.state === 'return') { o.state = 'parked'; o.root.position.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(d => { d.visible = false; }); } o.eyeM.color.set(0x44ff88); });
   envT.night = 0; ST.done = false; M2.sea = 'ready'; M2.playT = 0;
   M2.bat = 100; M2.momBat = 100; M2.momState = 'ok'; M2.rth = false; xiangReset(); mechReset();   // 睡了一晚，大家都充飽電了
   showTitle('隔天早上', seaWord('帶修好的無人機去海邊飛')); later(2.6, () => say(45)); later(7, () => sayText('巡巡媽媽', '修好的無人機都是防水的，今天一起去海邊的水上樂園玩水吧！')); later(11, () => sayText('大機小翔', '我也要去！小翔，我們一起飛！'));
@@ -2359,7 +2399,7 @@ function m2SaveGame() {
   try {
     if (ST.mode !== 2 || M2.day !== 1 || !ST.playing) return;
     if (ST.done) { localStorage.removeItem(SAVE_KEY); return; }
-    const ids = []; M2.list.forEach((o, i) => { if (o.state === 'home' || o.state === 'parked') ids.push(i); });
+    const ids = []; M2.list.forEach((o, i) => { if (o.state === 'home' || o.state === 'parked' || o.state === 'helper' || o.state === 'return') ids.push(i); });
     localStorage.setItem(SAVE_KEY, JSON.stringify({ sig: saveSig(), land: LAND.desert ? 'd' : 'm', ids, mom: M2.momSaved, at: Date.now() }));
   } catch (e) {}
 }
