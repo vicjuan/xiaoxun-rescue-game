@@ -921,7 +921,7 @@ const sprayEnd = () => { ST.spraying = false; sprayBtn.classList.remove('on'); }
 sprayBtn.addEventListener('pointerup', sprayEnd); sprayBtn.addEventListener('pointercancel', sprayEnd);
 $('hook').addEventListener('click', () => hookAction());
 /* 「你在哪裡？」：巡巡媽媽或小翔出事、小巡找不到她們時，按一下就喊她們，只有出事的那個會回答，還會亮起一道光 */
-const BEACONS = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 60, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.userData.until = 0; scene.add(m); return m; });
+const BEACONS = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 60, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.userData.until = 0; scene.add(m); return m; });
 const lostOnes = () => ['mom', 'xiang'].filter(w => { if (ST.mode !== 2) return false; const F = M2.fall, v = bigGet(w); return (F && F.who === w && F.phase === 'wait') || (v && !v.picked); });
 function whereAsk() {
   const L = lostOnes(); if (!L.length) return;
@@ -932,15 +932,28 @@ function whereAsk() {
     const p = posOf(w), dx = p.x - pos.x, dz = p.z - pos.z, f = dx * Math.sin(ST.yaw) + dz * Math.cos(ST.yaw), r = -dx * Math.cos(ST.yaw) + dz * Math.sin(ST.yaw), dist = Math.hypot(dx, dz);
     const fb = f > Math.abs(r) * 0.5 ? '前' : f < -Math.abs(r) * 0.5 ? '後' : '', lr = r > Math.abs(f) * 0.5 ? '右' : r < -Math.abs(f) * 0.5 ? '左' : '';
     const dir = dist < 12 ? '就在你旁邊' : `在你的${lr}${fb}${lr && fb ? '方' : '面'}，大約 ${Math.max(10, Math.round(dist / 10) * 10)} 公尺`;
-    const place = isWet(p) ? '我在水裡漂' : (LAND.trees || []).some(([x, z, sz]) => Math.hypot(p.x - x, p.z - z) < sz + 4) && !LAND.desert ? '我在樹旁邊' : terrainH(p.x, p.z) > 7 ? (LAND.desert ? '我在沙丘上' : '我在山坡上') : '我在地上';
+    const place = '我' + placeWord(p);
     sayText(NAME[w], `我在這裡！${dir}，${place}。你看，我亮起黃色的光了！`);
     const b = BEACONS[w === 'mom' ? 0 : 1]; b.position.set(p.x, p.y + 30, p.z); b.visible = true; b.userData.until = simClock + 8; b.userData.who = w;
   }));
 }
 $('where').addEventListener('click', whereAsk);
-function whereStep() {
+const placeWord = p => isWet(p) ? '在水裡漂' : (LAND.trees || []).some(([x, z, sz]) => Math.hypot(p.x - x, p.z - z) < sz + 4) && !LAND.desert ? '在樹旁邊' : terrainH(p.x, p.z) > 7 ? (LAND.desert ? '在沙丘上' : '在山坡上') : '在地上';
+function whereStep(dt) {
   $('where').style.display = lostOnes().length ? '' : 'none';
-  BEACONS.forEach(b => { if (!b.visible) return; if (simClock > b.userData.until || !lostOnes().includes(b.userData.who)) { b.visible = false; return; } const p = posOf(b.userData.who); b.position.set(p.x, p.y + 30, p.z); b.material.opacity = 0.2 + 0.25 * Math.abs(Math.sin(simClock * 4)); });
+  // 小巡掉下來了，可是大家還找不到它：小巡自己會喊「我在這裡！」
+  const bx = bigGet('xiao'), xv = ST.mode === 2 ? (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait' ? M2.fall : bx && !bx.picked ? bx : null) : null;
+  if (xv) {
+    xv.callT = (xv.callT ?? 4) - dt;
+    const hs = M2.fall ? [['媽媽', M.root.position], ['小翔', XI.root.position]] : [['大機小翔', MECH.B.root.position]], lost = hs.filter(([, h]) => hdist(h, pos) > 30).map(([n]) => n);
+    if (xv.callT <= 0 && lost.length) {
+      xv.callT = 12;
+      const dx = pos.x - DOCK.x, dz = pos.z - DOCK.z, d = Math.hypot(dx, dz), ns = dz < -Math.abs(dx) * 0.4 ? '北' : dz > Math.abs(dx) * 0.4 ? '南' : '', ew = dx > Math.abs(dz) * 0.4 ? '東' : dx < -Math.abs(dz) * 0.4 ? '西' : '';
+      sayText('小巡', `${lost.join('、')}，我在這裡！我在家的${ew}${ns}邊，大約 ${Math.max(10, Math.round(d / 10) * 10)} 公尺，${placeWord(pos)}。我亮起黃色的光了！`);
+      const b = BEACONS[2]; b.visible = true; b.userData.until = simClock + 8; b.userData.who = 'xiao';
+    }
+  }
+  BEACONS.forEach(b => { if (!b.visible) return; if (simClock > b.userData.until || (b.userData.who === 'xiao' ? !xv : !lostOnes().includes(b.userData.who))) { b.visible = false; return; } const p = posOf(b.userData.who); b.position.set(p.x, p.y + 30, p.z); b.material.opacity = 0.2 + 0.25 * Math.abs(Math.sin(simClock * 4)); });
 }
 const SPEED_MIN = 6, SPEED_MAX = 26, ALT_MIN = 2, ALT_MAX = 30;
 function overWater() { return overRiver(pos.x, pos.z) || overPond(pos.x, pos.z) || (terrainH(pos.x, pos.z) < WATER_Y - 0.3 && hdist(pos, DOCK) > 6) || (env.flood > 0.1 && terrainH(pos.x, pos.z) < floodY() && hdist(pos, DOCK) > 3.5); }
@@ -1618,6 +1631,10 @@ function fallIn(who, p, crash) {
   if (crash) { BROKE[who] = true; propsBroken(who, true); snapProps(who === 'xiao' ? R.root.position : who === 'mom' ? M.root.position : XI.root.position, who); }
   if (M2.momJob && M2.momJob.phase === 'go') M2.momJob = null;
   if (XI.job && XI.job.phase === 'go') XI.job = null;
+  if (who === 'mom' || who === 'xiang') {   // 沒事的那個先說「跟著我吧」，帶小巡飛過去找
+    const g = who === 'mom' ? 'xiang' : 'mom'; M2.fall.guide = g;
+    later(2.6, () => { const F = M2.fall; if (F && F.guide === g && F.phase === 'wait' && hdist(R.root.position, F.p) > 30) sayText(NAME[g], `小巡，跟著我吧！我帶你去找${NAME[who]}！`); });
+  }
   if (who === 'xiao' && crash) { M2.rth = false; sayText('小巡', `哎呀，好痛！我${ACC[crash] || '撞到山'}，掉下來了！螺旋槳斷掉了，飛不起來…媽媽、小翔，救命！`); later(2.6, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起去把你吊回家！'); }); }
   else if (who === 'xiao') { M2.rth = false; sayText('小巡', '哎呀！我掉到水裡了！媽媽、小翔，救命！'); later(1.8, () => { if (M2.fall && M2.fall.who === 'xiao' && M2.fall.phase === 'wait') sayText('巡巡媽媽', '小巡別怕！媽媽和小翔馬上一起來救你！'); }); }
   else if (who === 'mom') sayText('巡巡媽媽', crash ? `哎呀，好痛！我${ACC[crash] || '撞到山'}，螺旋槳斷掉了！小巡、小翔，快一起來救我！` : '哎呀！我沒電掉到水裡了！小巡、小翔，快一起來救我！');
@@ -1750,7 +1767,14 @@ function fallPos(who) {
   }
   // a lifter that is not 小巡 (小巡 is flown by the player, unless he is the one in the water)
   const side = who === 'mom' ? -1 : 1;
-  if (F.phase === 'wait') return F.p.clone().add(V3(side * 3.2, (who === 'mom' ? 10.5 : 8) , 0));
+  if (F.phase === 'wait') {
+    const spot = F.p.clone().add(V3(side * 3.2, (who === 'mom' ? 10.5 : 8), 0)), rp = R.root.position, far = hdist(rp, F.p);
+    if (F.guide === who && far > 30) {   // 帶路：飛在小巡前面一點點，小巡跟上來了再往前
+      const dir = V3(F.p.x - rp.x, 0, F.p.z - rp.z).normalize(), lead = rp.clone().addScaledVector(dir, 14);
+      lead.y = Math.max(rp.y + 4, terrainH(lead.x, lead.z) + (who === 'mom' ? 9 : 6)); return lead;
+    }
+    return spot;
+  }
   if (F.who === 'xiao') {   // 媽媽帶頭飛回小巡的白色圓頂，小翔在旁邊一起拉
     if (who === 'mom') return V3(DOCK.x - 3.2, Math.max(surfY(M.root.position), PAD_Y) + (F.phase === 'down' ? 7.5 : 13), DOCK.z);
     return M.root.position.clone().add(V3(6.4, -2.5, 0));
@@ -1843,7 +1867,7 @@ function m2Power(dt) {
 function m2Step(dt, t) {
   M2.charging = false; M2.cRope.visible = false;
   CARRY.hookRope.visible = CARRY.hook.visible = CARRY.clawArm.visible = CARRY.claw.visible = false;
-  mechStep(dt); desertStep(t); whereStep();
+  mechStep(dt); desertStep(t); whereStep(dt);
   handshake(dt);
   if (ST.mode !== 2) return;
   m2Power(dt);
