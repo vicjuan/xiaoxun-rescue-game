@@ -139,7 +139,10 @@ html.app .stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;
 .joy .lt{top:5px;left:50%;transform:translateX(-50%)}.joy .lb{bottom:5px;left:50%;transform:translateX(-50%)}.joy .ll{left:5px;top:50%;transform:translateY(-50%)}.joy .lr{right:5px;top:50%;transform:translateY(-50%)}
 #joyL{display:none}#joyL .knob{background:rgba(127,220,255,.92)}
 body.us #joyL{display:block}body.us .joy .lab{display:block}
-body.us #joy{left:auto;right:calc(clamp(10px,3vw,24px) + env(safe-area-inset-right))}
+body.us #joy{left:auto;right:calc(clamp(34px,5vw,56px) + env(safe-area-inset-right))}
+/* 搖桿離螢幕邊邊遠一點：手指從最邊邊滑進來，平板會當成「回上一頁」 */
+.joy{left:calc(clamp(34px,5vw,56px) + env(safe-area-inset-left))}
+html,body{overscroll-behavior:none}
 body.us .btns{right:auto;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:8px;width:min(calc(100% - 2 * clamp(110px,24vw,150px) - 34px),360px)}
 body.us .act{width:clamp(50px,11vw,88px);font-size:clamp(12px,2.6vw,17px)}
 body.us .say{bottom:clamp(150px,33%,240px)}
@@ -921,6 +924,7 @@ sprayBtn.addEventListener('pointerdown', e => { ST.spraying = true; sprayBtn.cla
 const sprayEnd = () => { ST.spraying = false; sprayBtn.classList.remove('on'); };
 sprayBtn.addEventListener('pointerup', sprayEnd); sprayBtn.addEventListener('pointercancel', sprayEnd);
 $('hook').addEventListener('click', () => hookAction());
+document.addEventListener('touchstart', e => { const x = e.touches[0] && e.touches[0].clientX; if (x != null && (x < 24 || x > innerWidth - 24) && ST.playing) e.preventDefault(); }, { passive: false });
 /* 「你在哪裡？」：巡巡媽媽或小翔出事、小巡找不到她們時，按一下就喊她們，只有出事的那個會回答，還會亮起一道光 */
 const BEACONS = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 60, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.userData.until = 0; scene.add(m); return m; });
 const lostOnes = () => ['mom', 'xiang'].filter(w => { if (ST.mode !== 2) return false; const F = M2.fall, v = bigGet(w); return (F && F.who === w && F.phase === 'wait') || (v && !v.picked); });
