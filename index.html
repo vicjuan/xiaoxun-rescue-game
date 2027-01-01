@@ -165,6 +165,7 @@ body.us .say{bottom:clamp(150px,33%,240px)}
       <div class="mission"><span id="mission">任務</span><div class="prog" id="prog"><i id="progFill"></i></div></div>
       <button class="mini" id="ctrlBtn" type="button"><span class="lg">搖桿：</span><span id="ctrlTxt">美國手</span></button>
       <button class="mini" id="mapBtn" type="button" hidden>地圖</button>
+      <button class="mini" id="homeBtn" type="button" hidden>🏠 找不到家</button>
       <button class="mini" id="voiceBtn" type="button" aria-pressed="true">聲音：開</button>
       <div class="meters"><span class="tankBox">水箱 <span class="bar"><i id="tank"></i></span></span><span class="batBox" id="batBox" style="display:none"><span class="bl">小巡</span><span class="bar sm"><i id="batX"></i></span><span class="bl">媽媽</span><span class="bar sm"><i id="batM"></i></span><span class="bl">小翔</span><span class="bar sm"><i id="batF"></i></span><span class="sig" id="sig" title="信號">▂▄▆█</span></span> <span id="clock" hidden>0:00</span> <span class="starN">★ <b id="starN">0</b>/12</span></div>
     </div>
@@ -846,7 +847,7 @@ function resetWorld() {
   dome.visible = false; hearts.forEach(h => scene.remove(h.s)); hearts.length = 0;
   SMOKE.forEach(o => { o.on = false; o.s.visible = false; }); dropS.forEach((d, k) => { d.on = false; dropPos[k * 3 + 1] = -999; });
   $('end').style.display = 'none'; timers.length = 0;
-  m2Reset(); parkShow(); $('mapBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; $('spray').classList.remove('charge'); document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; document.querySelector('.meters').classList.toggle('small', ST.mode === 2); $('batBox').style.display = ST.mode === 2 ? '' : 'none'; $('mapOv').style.display = 'none';
+  m2Reset(); parkShow(); $('mapBtn').hidden = ST.mode !== 2; $('homeBtn').hidden = ST.mode !== 2; $('spray').textContent = '灑水'; $('spray').style.display = ST.mode === 2 ? 'none' : ''; $('spray').classList.remove('charge'); document.querySelector('.tankBox').style.display = ST.mode === 2 ? 'none' : ''; document.querySelector('.meters').classList.toggle('small', ST.mode === 2); $('batBox').style.display = ST.mode === 2 ? '' : 'none'; $('mapOv').style.display = 'none';
   FARM_FIRES.forEach(f => { f.hp = 0; f.g.visible = false; }); ST.side = { kite: false, dog: false }; ST.starN = 0; ST.edgeUntil = 0; ST.edgeSaid = -99;
   STARS.forEach(o => { o.got = false; o.g.visible = true; }); $('starN').textContent = 0; boat2.position.copy(BOAT2_START); boat2.rotation.set(0, -2.2, 0);
 }
@@ -1506,6 +1507,9 @@ function xiangStep(dt, t) {
     const on = Math.floor(t * 5) % 2 === 0; X.leds.forEach(m => m.color.setHex(on ? 0xffe14a : 0x2a2a2a)); X.nav[0].color.setHex(on ? 0xff3b30 : 0x3a0d0b); X.nav[1].color.setHex(on ? 0x34e06a : 0x0b3a17); return;   // 閃閃閃，讓大家看到小翔在哪裡
   }
   if (M2.fall && !(X.job && X.job.phase === 'carry')) tgt = fallPos('xiang');
+  else if (X.guideHome > simClock && X.state === 'ok' && !(X.job && X.job.phase === 'carry') && hdist(R.root.position, DOCK) > 10) {   // 帶小巡回家：飛在小巡前面一點點
+    X.job = null; const rp = R.root.position, dir = V3(DOCK.x - rp.x, 0, DOCK.z - rp.z).normalize(); tgt = rp.clone().addScaledVector(dir, Math.min(14, hdist(rp, DOCK))); tgt.y = Math.max(rp.y + 3, terrainH(tgt.x, tgt.z) + 6);
+  }
   else if (M2.big && X.state === 'ok' && !(X.job && X.job.phase === 'carry')) { X.job = null; tgt = MECH.B.root.position.clone().add(V3(7, 2, 5)); tgt.y = Math.max(tgt.y, terrainH(tgt.x, tgt.z) + 5); }   // 沒事的小翔跟著大機小翔，陪受傷的朋友一起回家
   else if (X.state === 'down') { tgt = X.downP.clone(); land = true; }
   else if (X.state === 'home') { tgt = home; land = true; }
@@ -1871,7 +1875,7 @@ function m2Power(dt) {
 function m2Step(dt, t) {
   M2.charging = false; M2.cRope.visible = false;
   CARRY.hookRope.visible = CARRY.hook.visible = CARRY.clawArm.visible = CARRY.claw.visible = false;
-  mechStep(dt); desertStep(t); whereStep(dt);
+  mechStep(dt); desertStep(t); whereStep(dt); homeStep();
   handshake(dt);
   if (ST.mode !== 2) return;
   m2Power(dt);
@@ -2473,6 +2477,30 @@ $('land2').addEventListener('click', () => { setLand(true); startMode(pendingMod
 $('again').addEventListener('click', () => startMode(ST.mode));
 $('menu').addEventListener('click', () => { ST.playing = false; ST.mode = 1; resetWorld(); showScenePick(); contShow(); $('start').style.display = 'flex'; });
 $('mapBtn').addEventListener('click', () => { $('mapOv').style.display = 'flex'; });
+/* 「找不到家」：一直都在。小巡說「糟糕，我找不到家了！」，巡巡媽媽和小翔告訴它家在哪裡，家亮起黃色的光，小翔還會帶路 */
+const HOME_BEACON = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fffd0, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); HOME_BEACON.visible = false; scene.add(HOME_BEACON);
+function homeDir() {
+  const dx = DOCK.x - pos.x, dz = DOCK.z - pos.z, f = dx * Math.sin(ST.yaw) + dz * Math.cos(ST.yaw), r = -dx * Math.cos(ST.yaw) + dz * Math.sin(ST.yaw), dist = Math.hypot(dx, dz);
+  const fb = f > Math.abs(r) * 0.5 ? '前' : f < -Math.abs(r) * 0.5 ? '後' : '', lr = r > Math.abs(f) * 0.5 ? '右' : r < -Math.abs(f) * 0.5 ? '左' : '';
+  return dist < 12 ? '家就在你旁邊' : `家在你的${lr}${fb}${lr && fb ? '方' : '面'}，大約 ${Math.max(10, Math.round(dist / 10) * 10)} 公尺`;
+}
+$('homeBtn').addEventListener('click', () => {
+  if (ST.mode !== 2 || !ST.playing) return;
+  if (M2.fall) M2.fall.said = simClock + 8;
+  sayText('小巡', '糟糕，我找不到家了！');
+  const momOk = !victim('mom'), xOk = !victim('xiang') && XI.state !== 'down';
+  later(1.8, () => {
+    HOME_BEACON.position.set(DOCK.x, PAD_Y + 30, DOCK.z); HOME_BEACON.visible = true; HOME_BEACON.userData.until = simClock + 12;
+    if (momOk) sayText('巡巡媽媽', `別怕！${homeDir()}，就是白色圓頂那裡。我幫你把家亮起來了！`);
+    else if (!xOk) sayText('大機小翔', `別怕！${homeDir()}，就是白色圓頂那裡。我幫你把家亮起來了！`);
+  });
+  if (xOk) later(momOk ? 5 : 1.8, () => { sayText('小翔', `${momOk ? '' : homeDir() + '！'}小巡，跟著我，我帶你回家！`); XI.guideHome = simClock + 25; });
+});
+function homeStep() {
+  if (!HOME_BEACON.visible) return;
+  if (simClock > HOME_BEACON.userData.until || hdist(pos, DOCK) < 6) { HOME_BEACON.visible = false; return; }
+  HOME_BEACON.material.opacity = 0.2 + 0.25 * Math.abs(Math.sin(simClock * 4));
+}
 $('mapOv').addEventListener('click', () => { $('mapOv').style.display = 'none'; });
 window.addEventListener('keydown', e => { if (e.code === 'KeyM' && ST.mode === 2 && ST.playing) $('mapOv').style.display = $('mapOv').style.display === 'flex' ? 'none' : 'flex'; });
 resize(); resetWorld(); contShow();
