@@ -95,7 +95,7 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .thrTrack b{position:absolute;left:50%;bottom:45%;width:38px;height:16px;margin:0 0 -8px -19px;border-radius:8px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
 .act:active,.act.on{transform:scale(.94);filter:brightness(1.15)}
 .act:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(12,33,29,.72);text-align:center;padding:20px}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;gap:12px;background:rgba(12,33,29,.72);text-align:center;padding:20px}
 .overlay h2{font-family:var(--display);color:var(--accent);font-size:clamp(26px,6vw,44px);margin:0}
 .overlay p{margin:0;max-width:520px;font-size:clamp(13px,2.6vw,16px);line-height:1.6;color:#e6efe9}
 .overlay .stars{font-size:clamp(34px,8vw,56px);color:#ffd34d;letter-spacing:6px}
@@ -246,6 +246,16 @@ body.us .say{bottom:clamp(150px,33%,240px)}
         <button class="scene s2 cont" id="goCont" type="button" style="display:none;order:-1"><b>繼續玩</b><span id="contTxt">場景二</span><small>從上次停下來的地方繼續，救回來的無人機還在機庫裡</small></button>
       </div>
       <p id="recTxt" style="margin:6px 0 0;font-size:14px;opacity:.85;display:none"></p>
+      <button class="small" id="codeBtn" type="button" style="margin-top:6px">🔁 紀錄碼：把紀錄搬到另一個地方</button>
+      <div id="codeBox" style="display:none;margin-top:8px;background:rgba(16,36,40,.85);border-radius:14px;padding:10px 14px;max-width:520px;text-align:center;font-size:14px;line-height:1.6">
+        <div>這裡的紀錄碼（救了幾台、救到哪裡都在裡面）：</div>
+        <div id="codeOut" style="font:700 24px ui-monospace,monospace;letter-spacing:1px;color:#ffe14a;user-select:all;-webkit-user-select:all;margin:4px 0"></div>
+        <button class="small" id="codeCopy" type="button">複製</button>
+        <div style="margin-top:10px">在另一個地方（例如主畫面的 App），把紀錄碼貼在這裡：</div>
+        <input id="codeIn" type="text" autocomplete="off" autocapitalize="characters" placeholder="例如 XS1-M1A2B3-C-1" style="font:700 18px ui-monospace,monospace;width:min(100%,300px);padding:6px 8px;border-radius:8px;border:0;margin:4px 0">
+        <button class="small" id="codeImp" type="button">搬進來</button>
+        <div id="codeMsg" style="margin-top:4px;color:#7fffd0"></div>
+      </div>
       <div class="scenes" id="landPick" style="display:none">
         <button class="scene l1" id="land1" type="button"><b>地方一</b><span>山裡</span><small>綠色的山谷、森林、小河和雪山</small></button>
         <button class="scene l2" id="land2" type="button"><b>地方二</b><span>沙漠</span><small>金黃色的沙丘、仙人掌、綠洲和紅色岩山</small></button>
@@ -2550,7 +2560,32 @@ function contShow() {
   const v = m2LoadSave(); $('goCont').style.display = v ? '' : 'none'; if (v) $('contTxt').textContent = `場景二・${v.land === 'd' ? '沙漠' : '山裡'}・已救 ${v.ids.length} 台`;
   $('goCont').querySelector('small').textContent = v && Date.now() - v.at < 15 * 60e3 ? '剛剛的遊戲被關掉了？按這裡就接著玩，救回來的無人機都還在！' : '從上次停下來的地方繼續，救回來的無人機還在機庫裡';
   $('recTxt').style.display = STATS.total ? '' : 'none'; $('recTxt').textContent = `我的紀錄：總共救回 ${STATS.total} 台無人機・40 台全部救完 ${STATS.done} 次`;
+  $('codeOut').textContent = makeCode();
 }
+/* 紀錄碼：把「總共救了幾台、全部救完幾次、現在救到哪裡」變成一串短短的字，貼到另一個地方（例如主畫面的 App）就搬過去了 */
+function makeCode() {
+  const v = m2LoadSave(); let mask = 0n; if (v) v.ids.forEach(i => { mask |= 1n << BigInt(i); });
+  return `XS1-${v ? (v.land === 'd' ? 'D' : 'M') : 'N'}${mask.toString(36).toUpperCase()}-${STATS.total.toString(36).toUpperCase()}-${STATS.done.toString(36).toUpperCase()}`;
+}
+function readCode(txt) {
+  const m = /^XS1-([DMN])([0-9A-Z]*)-([0-9A-Z]+)-([0-9A-Z]+)$/.exec(txt.trim().toUpperCase().replace(/\s+/g, '')); if (!m) return null;
+  let mask = 0n; for (const ch of m[2]) mask = mask * 36n + BigInt(parseInt(ch, 36));
+  const ids = []; for (let i = 0; i < M2.list.length; i++) if (mask >> BigInt(i) & 1n) ids.push(i);
+  if (mask >> BigInt(M2.list.length)) return null;
+  return { land: m[1], ids, total: parseInt(m[3], 36), done: parseInt(m[4], 36) };
+}
+$('codeBtn').addEventListener('click', () => { const b = $('codeBox'); b.style.display = b.style.display === 'none' ? '' : 'none'; $('codeOut').textContent = makeCode(); $('codeMsg').textContent = ''; });
+$('codeCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('codeOut').textContent); $('codeMsg').textContent = '複製好了！'; } catch (e) { $('codeMsg').textContent = '不能自動複製，請按住上面黃色的字，選「拷貝」。'; } });
+$('codeImp').addEventListener('click', () => {
+  const c = readCode($('codeIn').value); if (!c) { $('codeMsg').textContent = '這個紀錄碼好像不對，再檢查一次喔。'; return; }
+  STATS.total = Math.max(STATS.total, c.total); STATS.done = Math.max(STATS.done, c.done);
+  try {
+    localStorage.setItem('xx-stats', JSON.stringify(STATS));
+    if (c.land !== 'N' && c.ids.length) localStorage.setItem(SAVE_KEY, JSON.stringify({ sig: saveSig(), land: c.land === 'D' ? 'd' : 'm', ids: c.ids, mom: 0, at: Date.now() }));
+  } catch (e) {}
+  if (REMOTE) REMOTE.save = null; cloudSave(); contShow();
+  $('codeMsg').textContent = `搬好了！總共救回 ${STATS.total} 台${c.ids.length ? `，場景二救到 ${c.ids.length} 台，按「繼續玩」就能接著玩` : ''}。`;
+});
 setInterval(m2SaveGame, 3000);
 addEventListener('pagehide', m2SaveGame); document.addEventListener('visibilitychange', () => { if (document.hidden) m2SaveGame(); });
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); m2SaveGame(); });   // 平板記憶體不夠時先存好
