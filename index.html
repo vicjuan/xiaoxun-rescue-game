@@ -995,7 +995,7 @@ function toggleFly() {
   if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.repair) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('大機小翔', '等一下喔，我還在幫小巡換螺旋槳！'); } return; }
   if (!ST.flying && ST.mode === 2 && M2.day === 1 && M2.bat < 30) { if (simClock - M2.saidAt > 3) { M2.saidAt = simClock; sayText('巡巡媽媽', `小巡還在充電（${Math.floor(M2.bat)}%），充到 30% 以上才能起飛喔。`); } return; }
   if (!ST.flying) { ST.flying = true; ST.altT = Math.max(ST.altT, 6); }
-  else { if (overWater()) { if (ST.mode === 2 && M2.day === 1 && !victim('xiao')) accident('xiao', pos, 'water'); else say(24); return; } ST.flying = false; }
+  else { if (overWater()) { if (ST.mode === 2 && M2.day === 1 && !victim('xiao') && !victim('mom')) accident('xiao', pos, 'water'); else say(24); return; } ST.flying = false; }
   flyUI();
 }
 $('fly').addEventListener('click', toggleFly);
@@ -1650,6 +1650,7 @@ const victim = who => !!((M2.fall && M2.fall.who === who) || (M2.big && M2.big.l
 // 出事了：沒人在救就照平常大家一起救；正在救人的時候又有人出事，就請大機小翔來把大家一起吊回家
 function accident(who, p, kind) {
   if (ST.mode !== 2 || M2.day !== 1 || victim(who)) return;
+  if ((who === 'xiao' && victim('mom')) || (who === 'mom' && victim('xiao'))) return;   // 巡巡媽媽和小巡不會同時出事
   if (M2.big) { addBig(who, kind); return; }
   if (M2.fall) { startBig(who, kind); return; }
   // 螺旋槳斷掉還沒修好、在家等修理、或沒電的人不能去救；缺人就請大機小翔來
@@ -1869,7 +1870,7 @@ function m2Power(dt) {
     if (!ST.flying && hdist(pos, DOCK) < 3.5) M2.bat = Math.min(100, M2.bat + 7 * dt);
     else if (ST.flying && !M2.fall) {   // 慢慢用電；飛很快、載很多台、飛很高或颳風的時候，電會用得快一點
       const spd = Math.hypot(ST.vel.x, ST.vel.z) / SPEED_MAX, high = clamp((ST.altT - 12) / 18, 0, 1);
-      M2.bat = Math.max(0, M2.bat - (0.16 + 0.1 * M2.cargo.length + 0.14 * spd + 0.08 * high + 0.1 * (env.wind || 0)) * dt);
+      M2.bat = Math.max(victim('mom') ? Math.min(M2.bat, 5) : 0, M2.bat - (0.16 + 0.1 * M2.cargo.length + 0.14 * spd + 0.08 * high + 0.1 * (env.wind || 0)) * dt);   // 媽媽出事時，小巡的電不會用完
     }
     if (ST.flying && M2.bat <= 25 && M2.bat > 12 && !M2.warned) { M2.warned = true; sayText('巡巡媽媽', '小巡快沒電了，記得回家充電喔。'); }
     if (M2.bat > 40) M2.warned = false;
