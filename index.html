@@ -64,6 +64,7 @@ header p{margin:0;color:var(--muted);font-size:13px}
 .act{width:clamp(70px,16vw,96px);aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.7);font:700 clamp(14px,3vw,18px)/1.1 var(--body);color:#fff;touch-action:none;cursor:pointer}
 .act.spray{background:#2f8fd8}
 .act.hook{background:#e08a1e}
+.scene.cont{outline:4px solid #ffe14a;animation:wherePulse 1.4s ease-in-out infinite}
 .act.where{background:#f2b51b;color:#3a2a00;animation:wherePulse 1.2s ease-in-out infinite}@keyframes wherePulse{50%{transform:scale(1.07)}}.btns #where{grid-column:1;grid-row:1}
 .act.fly{background:#2fa35a}
 .act.fly.land{background:#7a5bd1}
@@ -226,7 +227,7 @@ body.us .say{bottom:clamp(150px,33%,240px)}
       <div class="scenes">
         <button class="scene s1" id="go1" type="button"><b>場景一</b><span>七關救援任務</span><small>森林火災、淹水、大風、土石流、地震、村莊和湖、農場和海邊</small></button>
         <button class="scene s2" id="go2" type="button"><b>場景二</b><span>40 台無人機大救援</span><small>有的沒電、有的撞山摔落、有的被強風吹落，把它們全部救回機庫</small></button>
-        <button class="scene s2" id="goCont" type="button" style="display:none"><b>繼續玩</b><span id="contTxt">場景二</span><small>從上次停下來的地方繼續，救回來的無人機還在機庫裡</small></button>
+        <button class="scene s2 cont" id="goCont" type="button" style="display:none;order:-1"><b>繼續玩</b><span id="contTxt">場景二</span><small>從上次停下來的地方繼續，救回來的無人機還在機庫裡</small></button>
       </div>
       <p id="recTxt" style="margin:6px 0 0;font-size:14px;opacity:.85;display:none"></p>
       <div class="scenes" id="landPick" style="display:none">
@@ -297,8 +298,9 @@ const X_LIM = 122, Z_MIN = -122, Z_MAX = 118;
 const stage = $('stage');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { $('err').style.display = 'flex'; return; }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;   // 平板、手機：畫得輕一點，比較不會被系統關掉重開
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = TOUCH ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 stage.insertBefore(renderer.domElement, stage.firstChild);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.5, 1200); scene.add(camera);
@@ -809,7 +811,7 @@ const TASK = {
   tow: { t: '拖漁船回港', h: '飛到漁船旁邊，帶它回港口', v: 31, at: () => ST.ev.towing ? HARBOR : boat2.position, ring: () => ST.ev.towing },
   home: { t: '回家', h: '飛到機庫的停機坪上', v: 15, at: () => V3(DOCK.x, PAD_Y, DOCK.z), ring: true }
 };
-TASK.m2 = { t: '救援無人機', h: '', v: -1, at: () => m2Target(), ring: () => ST.carry === 'drone' || M2.sea === 'go' };
+TASK.m2 = { t: '救援無人機', h: '', v: -1, at: () => m2Target(), ring: () => ST.carry === 'drone' || M2.sea === 'go' || M2.sea === 'back' };
 const curTask = () => ST.mode === 2 ? 'm2' : STAGES[ST.stage].tasks[ST.task];
 let simClock = 0; const timers = [];
 const later = (sec, fn) => timers.push({ at: simClock + sec, fn });
@@ -1236,7 +1238,7 @@ function mechStep(dt) {
   B.leds.forEach((m, i) => m.color.setHSL((i / B.leds.length + t * 0.3) % 1, 0.9, 0.62));
   K.beam.visible = false;
   if (M2.big) { bigStep(dt); return; }
-  const trip = ST.mode === 2 && M2.day === 2 && (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'over');
+  const trip = ST.mode === 2 && M2.day === 2 && (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'back');
   if (!trip && !K.job && K.q.length && ST.mode === 2) { const i = K.q.findIndex(o => o.who || o.state === 'parked'); if (i >= 0) K.job = { o: K.q.splice(i, 1)[0], t: 0 }; }   // 無人機停進機庫後才去修
   const J = trip ? null : K.job;
   // 要去哪裡：隔天跟著大家去水上樂園；要修誰，就飛到誰的旁邊；沒事就回大機庫停好
@@ -1373,7 +1375,7 @@ function m2Reset() {
 M2.cargo = []; M2.fall = null;
 const m2Waiting = () => M2.list.filter(o => o.state === 'wait');
 function m2Nearest(p, filt) { let b = null, bd = 1e9; for (const o of M2.list) { if (o.state !== 'wait' || !o.found || (filt && !filt(o))) continue; const d = hdist(p, o.root.position); if (d < bd) { bd = d; b = o; } } return b; }
-function m2Target() { if (M2.day === 2) return M2.sea === 'go' ? SEA.clone() : null; if (ST.carry === 'drone') return V3(HG.x, HG.floor, HG.z + 6); const o = m2Nearest(pos, q => q !== (M2.momJob && M2.momJob.o)) || m2Nearest(pos); return o ? o.root.position.clone() : null; }
+function m2Target() { if (M2.day === 2) return M2.sea === 'go' ? SEA.clone() : M2.sea === 'back' ? DOCK.clone() : null; if (ST.carry === 'drone') return V3(HG.x, HG.floor, HG.z + 6); const o = m2Nearest(pos, q => q !== (M2.momJob && M2.momJob.o)) || m2Nearest(pos); return o ? o.root.position.clone() : null; }
 function m2Save(o, how) {
   o.state = 'home'; o.anim = 0; o.entry = null; o.icon.visible = false; o.from = o.root.position.clone(); o.slot = M2.slots[M2.slotN++ % 50].clone(); o.eyeM.color.set(0x44ff88); o.rotors.forEach(b => { b.visible = true; });
   M2.saved++; heartAt(o.root.position.clone().add(V3(0, 3, 0))); if (ST.mode === 2) { MECH.q.push(o); if (!M2.restoring) STATS.total++; }
@@ -1396,7 +1398,7 @@ function m2Hook() {
   if (M2.cargo.length > 1) sayText('巡巡媽媽', slot === 'hook' ? '用鉤子再勾一台！還可以用爪子再抓一台。' : '用爪子抓住第三台！吊籃、鉤子、爪子都滿了，飛回大機庫吧。');
 }
 function m2Hint() {
-  if (M2.day === 2) return seaWord(M2.sea === 'night' ? '晚上了，大家在大機庫裡睡覺…' : M2.sea === 'ready' ? '按「起飛」，修好的無人機會跟著小巡一起出發' : M2.sea === 'go' ? '帶大家飛到海邊的綠色圓圈' : '在海上和大家一起飛吧！');
+  if (M2.day === 2) return seaWord(M2.sea === 'night' ? '晚上了，大家在大機庫裡睡覺…' : M2.sea === 'ready' ? '按「起飛」，修好的無人機會跟著小巡一起出發' : M2.sea === 'go' ? '帶大家飛到海邊的綠色圓圈' : M2.sea === 'back' ? '玩完了，帶大家飛回家（白色圓頂）' : M2.sea === 'arrive' || M2.sea === 'over' ? '到家了，大家飛回大機庫休息' : '在海上和大家一起飛吧！想玩多久都可以，飛離海邊就會回家');
   if (M2.big) return `${names(M2.big.list)}都掉下來了！大機小翔飛過來，一次把大家都吊回家`;
   if (M2.repair) return '大機小翔飛過來幫小巡修理了…';
   if (M2.fall) { const F = M2.fall; return F.who === 'xiao' ? (F.empty ? '小巡沒電了！媽媽和小翔正一起把它帶回家充電' : F.crash ? '小巡撞到山掉下來了！媽媽和小翔正一起用繩子把它吊回家' : '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家') : F.who === 'xiao' ? '小巡掉到水裡了！媽媽和小翔正一起用繩子把它吊回家' : F.phase === 'wait' ? `${F.who === 'mom' ? '媽媽' : '小翔'}${F.crash ? '撞到山掉下來了' : '掉到水裡了'}！飛到上面按「吊籃」，和${F.who === 'mom' ? '小翔' : '媽媽'}一起吊起來` : `一起把${F.who === 'mom' ? '媽媽載回大機庫' : '小翔載回小巡家旁邊的藍色停機坪'}，再按「吊籃」放下來`; }
@@ -1521,7 +1523,7 @@ function xiangStep(dt, t) {
   else if (M2.big && X.state === 'ok' && !(X.job && X.job.phase === 'carry')) { X.job = null; tgt = MECH.B.root.position.clone().add(V3(7, 2, 5)); tgt.y = Math.max(tgt.y, terrainH(tgt.x, tgt.z) + 5); }   // 沒事的小翔跟著大機小翔，陪受傷的朋友一起回家
   else if (X.state === 'down') { tgt = X.downP.clone(); land = true; }
   else if (X.state === 'home') { tgt = home; land = true; }
-  else if (M2.day === 2) { if (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'over') tgt = R.root.position.clone().add(V3(10, 5, 5)); else { tgt = home; land = true; } }
+  else if (M2.day === 2) { if (M2.sea === 'go' || M2.sea === 'play' || M2.sea === 'back') tgt = R.root.position.clone().add(V3(10, 5, 5)); else { tgt = home; land = true; } }
   else if (ST.done || (!ST.flying && !X.job)) { tgt = home; land = true; }    // 小巡在家時，小翔也回自己的停機坪
   else {
     X.next -= dt;
@@ -1945,7 +1947,14 @@ function m2Step(dt, t) {
       o.root.scale.setScalar(lerp(o.root.scale.x, pin ? 1.3 : 2.2, Math.min(1, dt * 3))); if (dl > 0.3) o.root.rotation.y = Math.atan2(d.x, d.z);
       o.body.rotation.set(0, 0, 0); o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(c => { c.visible = true; });
       if (o.state === 'return' && p.distanceTo(o.slot) < 0.08) { o.state = 'parked'; o.rin = 0; o.out = false; p.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(c => { c.visible = false; }); }
-    } else if (o.state === 'parked') { const hp = 0.32 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); }); o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
+    } else if (o.state === 'parked') {   // 修好了就在大機庫裡玩：跳一跳、轉圈圈、飛小圈圈
+      const hp = 0.32 * (1 + 0.12 * Math.sin(t * 5 + o.x)); o.eyes.forEach(e => { e.scale.set(hp, hp, 1); });
+      const k = M2.list.indexOf(o) % 3, fun = ST.mode === 2 && !ST.done && (M2.day === 1 || M2.sea === 'ready') && !(MECH && (MECH.q.includes(o) || (MECH.job && MECH.job.o === o)));
+      if (!fun) { o.root.position.copy(o.slot); o.root.rotation.y = 0; o.rotors.forEach((b, i) => { b.rotation.y = i; }); o.discs.forEach(d => { d.visible = false; }); }
+      else if (k === 0) { o.root.position.copy(o.slot); o.root.position.y += Math.abs(Math.sin(t * 3 + o.x)) * 0.7; o.rotors.forEach((b, i) => { b.rotation.y = i; }); }
+      else if (k === 1) { o.root.position.copy(o.slot); o.root.rotation.y = t * 1.6 + o.x; o.rotors.forEach((b, i) => { b.rotation.y = t * 8 + i; }); }
+      else { const a = t * 1.2 + o.x; o.root.position.copy(o.slot).add(V3(Math.cos(a) * 1.2, 1.1 + Math.sin(t * 2.4 + o.z) * 0.4, Math.sin(a) * 1.2)); o.root.rotation.y = -a; o.rotors.forEach((b, i) => { b.rotation.y = t * 26 + i; }); o.discs.forEach(d => { d.visible = true; }); }
+    }
   }
   if (M2.saved >= M2.list.length && !ST.done && M2.day === 1 && !M2.big && !M2.fall && !(MECH && (MECH.job || MECH.q.length))) {
     ST.done = true; STATS.done++; m2SaveGame(); sayText('巡巡媽媽', '太棒了！四十台無人機全部救回來了！'); later(3.2, () => sayText('大機小翔', '全部都修好了！明天我們大家一起去海邊的水上樂園玩！')); const st = 3;   // 不計時，救完就是三顆星
@@ -1970,7 +1979,7 @@ function m2Morning() {
   ST.vel.set(0, 0, 0); pos.set(DOCK.x, PAD_Y + 2.75, DOCK.z); ST.yaw = Math.PI; ST.camYaw = Math.PI; ST.flying = false; ST.altT = 9; ST.startDome = 1; ST.carry = null; flyUI();
   M.root.position.copy(MOM_PAD).add(V3(0, 2.75 * 1.45 + 0.1, 0)); M2.momJob = null;
   M2.list.forEach(o => { if (o.state === 'home' || o.state === 'helper' || o.state === 'return') { o.state = 'parked'; o.root.position.copy(o.slot); o.root.scale.setScalar(1.3); o.root.rotation.set(0, 0, 0); o.discs.forEach(d => { d.visible = false; }); } o.eyeM.color.set(0x44ff88); });
-  envT.night = 0; ST.done = false; M2.sea = 'ready'; M2.playT = 0;
+  envT.night = 0; ST.done = false; M2.sea = 'ready'; M2.playT = 0; M2.saidBack = false;
   M2.bat = 100; M2.momBat = 100; M2.momState = 'ok'; M2.rth = false; xiangReset(); mechReset();   // 睡了一晚，大家都充飽電了
   showTitle('隔天早上', seaWord('帶修好的無人機去海邊飛')); later(2.6, () => say(45)); later(7, () => sayText('巡巡媽媽', '修好的無人機都是防水的，今天一起去海邊的水上樂園玩水吧！')); later(11, () => sayText('大機小翔', '我也要去！小翔，我們一起飛！'));
   $('mission').innerHTML = seaWord('隔天・帶大家去海邊飛<small>按「起飛」，修好的無人機會跟著小巡</small>');
@@ -1993,14 +2002,23 @@ function m2Sea(dt, t) {
     for (let i = 0; i < 6; i++) later(i * 0.25, () => heartAt(R.root.position.clone().add(V3((Math.random() - 0.5) * 16, 3 + Math.random() * 3, (Math.random() - 0.5) * 16))));
     $('mission').innerHTML = seaWord('隔天・海邊飛行<small>到海邊了！和大家一起在海上飛</small>'); later(3, () => sayText('巡巡媽媽', '大家都防水，可以從溜滑梯滑下去，在水裡潑水玩囉！'));
   }
-  if (M2.sea === 'play') {
+  if (M2.sea === 'play') {   // 想玩多久就玩多久；飛離水上樂園就是要回家了
     M2.playT += dt;
     if (Math.random() < dt * 2.5) { const o = M2.list[Math.floor(Math.random() * M2.list.length)]; heartAt(o.root.position.clone().add(V3(0, 2.4, 0))); }
-    if (M2.playT > 18 && !ST.done) {
+    if (M2.playT > 25 && !M2.saidBack) { M2.saidBack = true; sayText('巡巡媽媽', '玩夠了嗎？玩夠了就帶大家飛回家吧！飛回白色圓頂，大家都會跟著你。'); }
+    if (M2.playT > 6 && hdist(pos, SEA) > 45) { M2.sea = 'back'; sayText('巡巡媽媽', '我們回家囉！大家跟著小巡飛回大機庫！'); $('mission').innerHTML = '隔天・回家囉<small>帶大家飛回白色圓頂</small>'; }
+  }
+  if (M2.sea === 'back' && hdist(pos, DOCK) < 20) {   // 到家了：大家飛回大機庫停好
+    M2.sea = 'arrive'; M2.arriveT = 0; sayText('巡巡媽媽', '到家了！大家飛回大機庫休息吧。');
+    M2.list.forEach((o, k) => { if (o.state === 'fly' || o.state === 'out') { o.state = 'home'; o.from = o.root.position.clone(); o.entry = null; o.anim = -k * 0.08; } });
+  }
+  if (M2.sea === 'arrive' && !ST.done) {
+    M2.arriveT += dt;
+    if (M2.arriveT > 4 && (M2.list.every(o => o.state === 'parked') || M2.arriveT > 25)) {
       ST.done = true; M2.sea = 'over';
-      $('endText').textContent += seaWord(' 隔天，小巡、巡巡媽媽、小翔和大機小翔帶 40 台修好的無人機去海邊玩，大家玩得好開心！');
-      later(0.05, () => { $('mission').innerHTML = seaWord('隔天的海邊飛行完成！<small>大家玩得好開心</small>'); });
-      later(1.2, () => { $('end').style.display = 'flex'; });
+      $('endText').textContent += ' 隔天，小巡、巡巡媽媽、小翔和大機小翔帶 40 台修好的無人機去海邊的水上樂園玩水，玩完大家一起飛回家，好開心！';
+      later(0.05, () => { $('mission').innerHTML = '隔天玩完回到家了！<small>大家玩得好開心</small>'; });
+      sayText('大機小翔', '大家都回來了！今天玩得好開心！'); later(2.5, () => { $('end').style.display = 'flex'; });
     }
   }
   for (const o of M2.list) {
@@ -2428,7 +2446,7 @@ function step(dt) {
     if (tg && ST.flying && hdist(pos, tg) > 30) h += ` · 還有 ${Math.round(hdist(pos, tg))} 公尺`;
     if (simClock < (ST.edgeUntil || 0)) h = ST.edgeMsg;
     if (!ST.flying && !ST.ev.docked && !(k === 'home' && ST.done)) h = '按綠色的「起飛」出發';
-    const head = ST.mode === 2 ? (M2.day === 2 ? seaWord(M2.sea === 'play' || M2.sea === 'over' ? '隔天・海邊飛行' : '隔天・帶大家去海邊飛') : `場景二・無人機大救援　已救 ${M2.saved}／${M2.list.length}`) : `${STAGES[ST.stage].name}・${STAGES[ST.stage].sub}　${T0.t}`;
+    const head = ST.mode === 2 ? (M2.day === 2 ? seaWord(M2.sea === 'play' ? '隔天・海邊飛行' : M2.sea === 'back' || M2.sea === 'arrive' || M2.sea === 'over' ? '隔天・回家囉' : '隔天・帶大家去海邊飛') : `場景二・無人機大救援　已救 ${M2.saved}／${M2.list.length}`) : `${STAGES[ST.stage].name}・${STAGES[ST.stage].sub}　${T0.t}`;
     $('mission').innerHTML = `${head}<small>${h}</small>`;
     const cb = k === 'm2' && M2.charging ? m2Nearest(pos, q => q.type === 'bat') : null;
     const showP = k === 'light' || k === 'thermal' || !!cb;
@@ -2513,9 +2531,12 @@ function m2LoadSave() {
 }
 function contShow() {
   const v = m2LoadSave(); $('goCont').style.display = v ? '' : 'none'; if (v) $('contTxt').textContent = `場景二・${v.land === 'd' ? '沙漠' : '山裡'}・已救 ${v.ids.length} 台`;
+  $('goCont').querySelector('small').textContent = v && Date.now() - v.at < 15 * 60e3 ? '剛剛的遊戲被關掉了？按這裡就接著玩，救回來的無人機都還在！' : '從上次停下來的地方繼續，救回來的無人機還在機庫裡';
   $('recTxt').style.display = STATS.total ? '' : 'none'; $('recTxt').textContent = `我的紀錄：總共救回 ${STATS.total} 台無人機・40 台全部救完 ${STATS.done} 次`;
 }
 setInterval(m2SaveGame, 3000);
+addEventListener('pagehide', m2SaveGame); document.addEventListener('visibilitychange', () => { if (document.hidden) m2SaveGame(); });
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); m2SaveGame(); });   // 平板記憶體不夠時先存好
 $('goCont').addEventListener('click', () => {
   const v = m2LoadSave(); if (!v) return;
   $('landPick').style.display = 'none'; setLand(v.land === 'd'); startMode(2);
